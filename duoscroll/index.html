@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Duoscroll</title>
+<meta name="description" content="Doomscroll together. One of you drives the feed, everyone sees the same Short at the same second, with chat and voice.">
+<meta name="theme-color" content="#0a0a0c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- Landing -->
+<main id="home">
+  <div class="hero" aria-hidden="true">
+    <div class="phone p1"><div class="reel r1"></div><div class="reel r2"></div><div class="reel r3"></div><div class="reel r4"></div></div>
+    <div class="phone p2"><div class="reel r1"></div><div class="reel r2"></div><div class="reel r3"></div><div class="reel r4"></div></div>
+    <div class="link-line"></div>
+  </div>
+  <form id="homeForm" class="card" autocomplete="off">
+    <h1 class="logo">duo<span>scroll</span></h1>
+    <p class="lede">Doomscroll with your friends, in sync. One person drives, everyone sees the same Short at the same second. Stack likes into combos, or battle for the best pick.</p>
+    <label for="nameInput">Your name</label>
+    <input id="nameInput" maxlength="24" placeholder="What should friends see?" enterkeyhint="go">
+    <div class="new-room">
+      <div class="seg" role="group" aria-label="Who can join"><button type="button" data-kind="friends" aria-pressed="true">Friends only</button><button type="button" data-kind="open" aria-pressed="false">Open party</button></div>
+      <p class="seg-note">Anyone online can find and join an open party. Voice stays off for strangers, and you can mute, report or remove people.</p>
+      <button type="button" id="goBtn" class="primary">Start a room</button>
+      <div class="or"><span>or join a friend</span></div>
+      <div class="join-row"><input id="codeInput" maxlength="8" placeholder="Room code" aria-label="Room code" autocapitalize="characters"><button type="button" id="joinBtn" class="ghost">Join</button></div>
+    </div>
+    <div class="join-room">
+      <h2 id="joinTitle">Join room</h2>
+      <button type="button" id="joinBtnAlias" class="primary" onclick="document.getElementById('joinBtn').click()">Join and scroll</button>
+      <button type="button" id="switchNew" class="text">Start my own room instead</button>
+    </div>
+    <p id="homeErr" class="err" role="alert"></p>
+    <button type="button" id="installBtn" class="install" hidden>Install Duoscroll as an app</button>
+    <section id="lobby" class="lobby" hidden aria-label="Open parties"><h2><span class="live"></span>Open parties now</h2><ul id="lobbyList"></ul></section>
+    <p class="fine">Plays YouTube Shorts and TikToks in sync for up to 12 people. Instagram reels show for everyone, and each person taps play.</p>
+  </form>
+</main>
+
+<!-- Room -->
+<section id="room" aria-label="Room">
+  <div id="bg"></div>
+  <div id="frame">
+    <div id="track"></div>
+    <div id="stage"></div>
+    <div id="touch" aria-label="Video. Tap to play or pause, double tap to send a heart, swipe to scroll"></div>
+    <div id="bursts" aria-hidden="true"></div>
+
+    <header class="top">
+      <button class="code-pill" aria-label="Room people and link"><span class="dot"></span><span id="roomCode"></span></button>
+      <div class="top-r"><div id="avatars" role="button" aria-label="People in this room"></div><button id="gameBtn" class="round" aria-label="Modes and scores"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg></button></div>
+    </header>
+    <div class="chips">
+      <span id="driverChip" class="chip"></span>
+      <span id="modeChip" class="chip mode"></span>
+      <span id="openTag" class="chip open-tag" hidden>Open</span>
+      <button id="soundChip" class="chip hot" hidden>Tap for sound</button>
+    </div>
+
+    <div id="floats" aria-live="polite"></div>
+    <div id="combo" aria-live="polite"></div>
+    <div id="battle" hidden></div>
+
+    <nav class="rail" aria-label="Room actions">
+      <button id="likeBtn" class="rbtn like" aria-label="Like this reel"></button>
+      <div class="react-wrap">
+        <div id="reactRow"><button>😂</button><button>🔥</button><button>💀</button><button>😭</button><button>❤️</button><button>🤯</button></div>
+        <button id="reactBtn" class="rbtn" aria-label="React"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></svg><small>React</small></button>
+      </div>
+      <button id="chatBtn" class="rbtn" aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><small>Chat</small><i id="chatBadge" hidden></i></button>
+      <div class="mic-wrap" id="micWrap">
+        <button id="micBtn" class="rbtn" aria-label="Voice chat"></button><small id="micLabel" class="lbl">Voice</small>
+        <button id="leaveVoice" class="leave" hidden aria-label="Leave voice"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button id="addBtn" class="rbtn" aria-label="Add a reel"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><small>Add</small></button>
+      <button id="shareBtn" class="rbtn" aria-label="Invite a friend"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/></svg><small>Invite</small></button>
+    </nav>
+
+    <footer class="info">
+      <h2 id="title"></h2>
+      <p id="meta"></p>
+      <p id="igNote" class="ig-note" hidden>Instagram doesn’t let apps control its player, so each of you taps play on this one.</p>
+      <div class="ctl">
+        <div id="navBtns" class="nav">
+          <button id="upBtn" aria-label="Previous reel"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button id="playBtn" aria-label="Pause for everyone"></button>
+          <button id="downBtn" aria-label="Next reel"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+        </div>
+        <button id="askBtn" class="ask" hidden>Ask to drive</button>
+        <a id="openLink" class="open" target="_blank" rel="noopener">Open original</a>
+      </div>
+      <div class="progress"><div id="bar"></div></div>
+    </footer>
+
+    <div id="toasts" aria-live="polite"></div>
+
+    <div id="scrim" hidden></div>
+
+    <div class="sheet" id="sheet-chat" hidden role="dialog" aria-label="Chat">
+      <div class="grab"></div>
+      <div class="sheet-head"><h3>Chat</h3><button data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <ul id="chatLog"></ul>
+      <form id="chatForm" class="send-row"><input id="chatInput" maxlength="500" placeholder="Message the room" enterkeyhint="send" autocomplete="off"><button aria-label="Send"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></svg></button></form>
+    </div>
+
+    <div class="sheet" id="sheet-add" hidden role="dialog" aria-label="Add a reel">
+      <div class="grab"></div>
+      <div class="sheet-head"><h3>Add a reel</h3><button data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <p class="sub">Paste a YouTube Short, TikTok or Instagram reel link. It plays right after the current one, for everyone.</p>
+      <form id="linkForm" class="send-row"><input id="linkInput" placeholder="https://youtube.com/shorts/…" inputmode="url" autocomplete="off"><button aria-label="Add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></form>
+      <p id="linkErr" class="err"></p>
+      <p class="sub small">Tip: install Duoscroll to your home screen, then share a reel from any app straight into your room.</p>
+    </div>
+
+    <div class="sheet" id="sheet-people" hidden role="dialog" aria-label="People">
+      <div class="grab"></div>
+      <div class="sheet-head"><h3>In this room <small id="peopleCount"></small></h3><button data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <ul id="memberList"></ul>
+      <p id="soloNote" class="sub">It’s just you. Send the link to a friend and they’ll land on this exact reel.</p>
+      <div class="sheet-actions"><button id="copyLink" class="primary">Copy room link</button><button id="leaveRoom" class="ghost">Leave room</button></div>
+    </div>
+
+    <div class="sheet" id="sheet-game" hidden role="dialog" aria-label="Modes and scores">
+      <div class="grab"></div>
+      <div class="sheet-head"><h3>Modes</h3><button data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="modes">
+        <button data-mode="free"><b>Free scroll</b><span>Anyone can ask to drive. Likes stack into combos and vibe points.</span></button>
+        <button data-mode="party"><b>Party</b><span>The host is the DJ. Share reels from TikTok, YouTube or Instagram into Duoscroll and they play for everyone right away.</span></button>
+        <button data-mode="battle"><b>Battle</b><span>Everyone drops a reel, all picks play without names, likes score points. Podium at the end.</span></button>
+        <label class="rounds">Battle rounds <select id="roundsPick"><option>1</option><option selected>3</option><option>5</option></select></label>
+      </div>
+      <p id="guestNote" class="sub"></p>
+      <button id="endBattle" class="ghost wide" hidden>End the battle</button>
+      <div id="hostOnly" class="host-set">
+        <label class="sw"><input type="checkbox" id="openToggle"><span><b>Open party</b><small>Listed for anyone online to join</small></span></label>
+        <label class="sw" id="voiceRow"><input type="checkbox" id="voiceToggle"><span><b>Voice for everyone</b><small>Off by default when strangers can join</small></span></label>
+      </div>
+      <h3 id="scoreTitle" class="score-h">Vibe scores</h3>
+      <ol id="scoreList" class="scores"></ol>
+      <p class="sub small">You get 10 points for each like on a reel you brought, doubled when the whole room likes it, and 2 for every like you share with someone.</p>
+    </div>
+  </div>
+</section>
+
+<script src="vendor/supabase.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
