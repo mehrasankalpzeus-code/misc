@@ -4,6 +4,7 @@
 //   t.onMessage(fn(data))     -> called for each message from others
 //   t.onPresence(fn(list))    -> called with [{id,name,joinedAt}] of everyone in the room (self included)
 //   t.kind                    -> 'supabase' | 'ws' | 'local'
+//   t.track(meta)             -> replace what others see for me in presence
 //   t.close()
 // Pick: ?relay=ws://host:port/relay -> local dev relay; ?local=1 -> same-browser tabs; else Supabase.
 
@@ -20,7 +21,9 @@ function hub() {
   };
 }
 
-export async function openTransport({ room, me }) {
+export async function openTransport({ room, me, listen }) {
+  // listen: watch presence without showing up in it (the lobby list on the home screen).
+  if (listen) me = { id: 'viewer-' + Math.random().toString(36).slice(2), viewer: true };
   const q = new URLSearchParams(location.search);
   if (q.get('relay')) return wsTransport(q.get('relay'), room, me);
   if (q.get('local') === '1' || !CONFIG.supabaseUrl) return localTransport(room, me);
@@ -38,6 +41,7 @@ function wsTransport(url, room, me) {
       resolve({
         kind: 'ws',
         send: (data) => ws.readyState === 1 && ws.send(JSON.stringify({ type: 'msg', data })),
+        track: (meta) => ws.readyState === 1 && ws.send(JSON.stringify({ type: 'track', me: meta })),
         onMessage: h.onMessage, onPresence: h.onPresence,
         close: () => ws.close(),
       });
@@ -51,7 +55,8 @@ function wsTransport(url, room, me) {
   });
 }
 
-function localTransport(room, me) {
+function localTransport(room, me0) {
+  let me = me0;
   // Same-browser tabs only. Presence via heartbeats.
   const h = hub();
   const bc = new BroadcastChannel('duoscroll:' + room);
@@ -75,12 +80,14 @@ function localTransport(room, me) {
   return Promise.resolve({
     kind: 'local',
     send: (data) => bc.postMessage({ k: 'msg', data }),
+    track: (meta) => { me = meta; seen.set(me.id, { ...me, last: Infinity }); beat(); push(); },
     onMessage: h.onMessage, onPresence: h.onPresence,
     close: () => { bc.postMessage({ k: 'bye', id: me.id }); clearInterval(timer); bc.close(); },
   });
 }
 
-function supabaseTransport(room, me) {
+function supabaseTransport(room, me0) {
+  let me = me0;
   return new Promise((resolve, reject) => {
     const h = hub();
     const sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
@@ -98,17 +105,18 @@ function supabaseTransport(room, me) {
     ch.subscribe(async (status) => {
       if (status === 'SUBSCRIBED' && done) {
         // Rejoined after sleep or a network drop: announce ourselves again.
-        await ch.track(me);
+        if (!me.viewer) await ch.track(me);
         h.emitMsg({ k: 'rejoined' });
         ch.send({ type: 'broadcast', event: 'm', payload: { k: 'hello', from: me.id } });
         return;
       }
       if (status === 'SUBSCRIBED' && !done) {
         done = true; clearTimeout(t);
-        await ch.track(me);
+        if (!me.viewer) await ch.track(me);
         resolve({
           kind: 'supabase',
           send: (data) => ch.send({ type: 'broadcast', event: 'm', payload: data }),
+          track: (meta) => { me = meta; return ch.track(meta); },
           onMessage: h.onMessage, onPresence: h.onPresence,
           close: () => { ch.unsubscribe(); sb.removeAllChannels(); },
         });

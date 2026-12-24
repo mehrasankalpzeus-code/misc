@@ -1,6 +1,6 @@
 # Duoscroll
 
-Doomscroll with a friend, in sync. One person drives the feed: when they swipe, pause or skip, the friend's phone does the same thing at the same second. There's a text chat, quick reactions and optional voice chat.
+Doomscroll with your friends, in sync. Up to 12 people share one feed: when the driver swipes, pauses or skips, everyone's phone does the same thing at the same second. There's text chat, reactions, voice chat, like combos, a battle mode with a podium, and open parties anyone can join.
 
 ## How it works
 
@@ -9,6 +9,28 @@ Doomscroll with a friend, in sync. One person drives the feed: when they swipe, 
 - The friend taps **Ask to drive**. The driver gets a toast with **Give control**. If the driver leaves, the person who has been in the room longest takes over.
 - **Add** takes a YouTube, TikTok or Instagram link and puts it up next for everyone. On Android you can also share a link straight into the installed app.
 - Voice is peer to peer (WebRTC). Messages go through Supabase Realtime broadcast, so nothing is stored anywhere.
+
+## Modes (trophy button, host picks)
+
+- **Free scroll:** anyone can ask to drive. Bringing a reel that others like earns points (10 per like, doubled on a combo).
+- **Party:** the host is the DJ. Their links (or links shared into the app from YouTube or TikTok) play right away for everyone. Other people's links go to the DJ as suggestions.
+- **Battle:** everyone drops their best reel (or taps Surprise me). All picks play without names, 30 s each, and people like the ones they love. Each like from someone else is 100 points, plus 50 if the whole group liked it. Results after each round, a podium at the end. 1, 3 or 5 rounds.
+
+## Likes and combos
+
+Double tap or tap the heart. When two people like the same reel it pops a Double combo, then Triple, Quad, Mega, and Squad combo when everyone liked it. Squad combos in a row build a streak.
+
+## Open parties
+
+Pick **Open party** before starting a room. It shows up under Live parties on everyone's home screen while the host is in it, and anyone can join (12 people max). Safety for strangers:
+
+- Voice is off until the host turns it on.
+- Chat has a 2 s slow mode, a 200 character limit, and links are hidden.
+- Anyone can **Mute** a person (hides their chat, reactions and voice on your phone only) or **Report** them (mutes them and tells the host). Two reports remove that person.
+- The host can **Remove** anyone, and they can't rejoin from the same phone.
+- If the host leaves, the person who's been there longest becomes host.
+
+Limits: removal is enforced in the app, so a determined person could rejoin with a fresh browser. Reports go to the host only, there's no moderation team and no word filter. Supabase's free tier caps live connections and messages.
 
 ## What syncs where
 
@@ -29,10 +51,10 @@ Open the page in Chrome and tap **Install Duoscroll as an app** on the home scre
 ```
 npm install
 npm run dev     # http://localhost:8787/?relay=ws://localhost:8787/relay
-npm test        # two phones in headless Chromium, 27 checks
+npm test        # two phones (27 checks), then four phones for groups, modes and safety (51 checks)
 ```
 
-URL options: `?relay=ws://…` uses the local relay instead of Supabase, `?local=1` syncs tabs in the same browser, `?fake=1` uses a stand-in player (for tests).
+URL options: `?relay=ws://…` uses the local relay instead of Supabase, `?local=1` syncs tabs in the same browser, `?fake=1` uses a stand-in player, `?fast=1` shortens battle timers (both for tests).
 
 ## Config
 

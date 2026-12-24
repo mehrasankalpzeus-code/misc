@@ -97,6 +97,9 @@ wss.on('connection', (ws) => {
       if (!rooms.has(ws.room)) rooms.set(ws.room, new Map());
       rooms.get(ws.room).set(ws, m.me && typeof m.me === 'object' ? m.me : {});
       presence(ws.room);
+    } else if (m.type === 'track' && ws.room && m.me && typeof m.me === 'object') {
+      rooms.get(ws.room)?.set(ws, m.me);
+      presence(ws.room);
     } else if (m.type === 'msg' && ws.room) {
       const out = JSON.stringify({ type: 'msg', data: m.data });
       for (const peer of rooms.get(ws.room)?.keys() || []) {

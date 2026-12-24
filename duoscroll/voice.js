@@ -6,6 +6,7 @@ import { CONFIG } from './config.js';
 
 export function createVoice({ send, me, onChange = () => {} }) {
   const peers = new Map();      // id -> { pc, audio, pendingCands: [] }
+  const hushed = new Set();     // ids this person muted for themselves
   const inVoice = new Set();    // ids of others who have voice on
   let stream = null, muted = false;
   const ice = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, ...(CONFIG.turnServers || [])];
@@ -17,7 +18,7 @@ export function createVoice({ send, me, onChange = () => {} }) {
     if (peers.has(id)) return peers.get(id);
     const pc = new RTCPeerConnection({ iceServers: ice });
     const audio = new Audio();
-    audio.autoplay = true; audio.playsInline = true;
+    audio.autoplay = true; audio.playsInline = true; audio.muted = hushed.has(id);
     const p = { pc, audio, pendingCands: [] };
     peers.set(id, p);
     if (stream) stream.getTracks().forEach((t) => pc.addTrack(t, stream));
@@ -71,6 +72,8 @@ export function createVoice({ send, me, onChange = () => {} }) {
       stream = null; muted = false;
       changed();
     },
+    // Mute one person for me only (moderation).
+    hush(id, on) { on ? hushed.add(id) : hushed.delete(id); const p = peers.get(id); if (p) p.audio.muted = on; },
     setMuted(m) {
       muted = m;
       if (stream) stream.getAudioTracks().forEach((t) => (t.enabled = !m));
