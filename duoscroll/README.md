@@ -51,7 +51,7 @@ Open the page in Chrome and tap **Install Duoscroll as an app** on the home scre
 ```
 npm install
 npm run dev     # http://localhost:8787/?relay=ws://localhost:8787/relay
-npm test        # two phones (27 checks), then four phones for groups, modes and safety (51 checks)
+npm test        # two phones (27 checks), then four phones for groups, modes and safety (52 checks)
 ```
 
 URL options: `?relay=ws://…` uses the local relay instead of Supabase, `?local=1` syncs tabs in the same browser, `?fake=1` uses a stand-in player, `?fast=1` shortens battle timers (both for tests).
