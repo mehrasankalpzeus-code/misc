@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Slow lines</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#cbab82" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#261f18" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Slow lines">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+
+<meta name="claude:search" content="A calm daily sketching practice app. Each day it gives one short line or form drill with a timer, a plain explanation of why it helps and a counted exercise, plus a playful version, then a free drawing prompt, and unlocks new lessons slowly. It has two small finger-drawing games (dot to dot and ellipse tracing) and a plan view showing minutes per day, days per lesson and what each part of the course gets you. It looks like a brown kraft-paper sketchbook with black ink lines and a red seal stamp. Also known as a drawing habit tracker or warm-up routine for pen sketching.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Tokumin:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--paper:light-dark(#cbab82,#261f18);
+--sheet:light-dark(#dcc39f,#342a20);
+--edge:light-dark(#a98a63,#4c3e2f);
+--ink:light-dark(#1b1611,#f3ead9);
+--soft:light-dark(#46382a,#c4b296);
+--chalk:light-dark(#fffaf0,#f7d993);
+--hanko:light-dark(#b3241b,#ec5a44);
+--on-hanko:#fff7ee;
+--disp:"Kaisei Tokumin",Georgia,"Times New Roman",serif;
+--body:"Zen Kaku Gothic New",system-ui,-apple-system,"Segoe UI",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--body);overflow-x:clip;-webkit-tap-highlight-color:transparent;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
+#app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
+padding:max(14px,env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) calc(96px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:center;gap:12px;padding:6px 0 14px}
+.seal{flex:none;width:38px;height:38px;border-radius:7px;background:var(--hanko);color:var(--on-hanko);display:grid;place-items:center;font:700 22px/1 var(--disp);transform:rotate(-4deg)}
+header b{font:700 21px/1.1 var(--disp);letter-spacing:.01em}
+header small{display:block;color:var(--soft);font-size:13px}
+h1{font:700 clamp(30px,8vw,40px)/1.08 var(--disp);margin:6px 0 10px;text-wrap:balance}
+h2{font:700 22px/1.2 var(--disp);margin:26px 0 10px}
+p{margin:0 0 12px;max-width:62ch}
+.soft{color:var(--soft)}
+.sheet{background:var(--sheet);border-radius:4px 18px 6px 14px;padding:14px;box-shadow:0 1px 0 var(--edge),0 14px 30px -18px rgb(40 25 10/.55);position:relative}
+.sheet svg{display:block;width:100%;height:auto;aspect-ratio:8/5}
+.tag{display:inline-block;font-size:14px;color:var(--soft);margin:12px 2px 0}
+button,.btn{font:500 17px/1.2 var(--body);min-height:52px;padding:14px 20px;border-radius:14px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button.main{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button.red{background:var(--hanko);color:var(--on-hanko);border-color:var(--hanko)}
+button.quiet{border-color:transparent;text-decoration:underline;text-underline-offset:4px;padding-inline:6px;min-height:44px;color:var(--soft)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--hanko);outline-offset:3px}
+button:active{transform:translateY(1px)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.row>button{flex:1 1 180px}
+a{color:var(--ink);text-underline-offset:3px}
+.steps{list-style:none;padding:0;margin:14px 0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start;padding:9px 0;border-top:1px dashed var(--edge)}
+.steps li::before{content:counter(s);font:700 18px/30px var(--disp);width:30px;height:30px;border:2px solid var(--ink);border-radius:50%;text-align:center}
+.good{border-left:3px solid var(--hanko);padding:4px 0 4px 12px;margin:14px 0}
+.good b{display:block;font-size:14px;color:var(--soft);font-weight:500}
+.week{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:5px;margin:10px 0 4px}
+.week i{aspect-ratio:1;border-radius:50%;border:1.5px solid var(--edge)}
+.week i.on{background:var(--ink);border-color:var(--ink)}
+.week i.today{outline:2px solid var(--hanko);outline-offset:2px}
+.big{font:700 44px/1 var(--disp)}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-top:22px;align-items:end}
+.stats div span{display:block;font-size:14px;color:var(--soft)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--paper);border-top:1px solid var(--edge);z-index:5}
+nav button{flex:0 1 160px;min-height:48px;border:0;border-radius:12px;font-weight:500}
+nav button[aria-current=page]{background:var(--sheet);box-shadow:inset 0 -3px 0 var(--hanko)}
+.ring{position:relative;width:min(78vw,330px);margin:18px auto 8px}
+.ring svg{width:100%;height:auto;display:block}
+.ring .t{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:700 clamp(46px,14vw,64px)/1 var(--disp);font-variant-numeric:tabular-nums}
+.ring .t small{display:block;font:500 15px/1.3 var(--body);color:var(--soft);margin-top:6px}
+.track{fill:none;stroke:var(--edge);stroke-width:6}
+.prog{fill:none;stroke:var(--ink);stroke-width:7;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .3s linear}
+.phase{text-align:center;margin:0 auto;max-width:40ch}
+.phase b{display:block;font:700 20px/1.3 var(--disp)}
+.prompt{font:700 clamp(24px,6.4vw,30px)/1.25 var(--disp);margin:18px 0 6px;min-height:3.8em;text-wrap:balance}
+.lessons{list-style:none;padding:0;margin:0}
+.lessons li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:14px 0;border-top:1px dashed var(--edge)}
+.lessons li b{font:700 18px/1.25 var(--disp)}
+.lessons li span{font-size:14px;color:var(--soft);display:block}
+.lessons li button{min-height:44px;padding:8px 14px;font-size:15px}
+.lessons li.lock{opacity:.7}
+.lessons li.lock b{filter:blur(5px);user-select:none}
+.unit{font:500 14px/1.3 var(--body);color:var(--soft);margin:22px 0 2px}
+.stamp{width:132px;height:132px;margin:26px auto 8px;border:5px solid var(--hanko);border-radius:20px;color:var(--hanko);display:grid;place-items:center;font:700 72px/1 var(--disp);transform:rotate(-8deg)}
+.stamp.go{animation:stamp .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes stamp{0%{transform:rotate(-8deg) scale(2.2);opacity:0}100%{transform:rotate(-8deg) scale(1);opacity:1}}
+.center{text-align:center}
+.center p{margin-inline:auto}
+.card{background:var(--sheet);border-radius:14px;padding:16px;margin-top:14px}
+.note{font-size:14px;color:var(--soft)}
+[hidden]{display:none!important}
+/* drawings */
+.ink{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.thin{stroke-width:1.4}
+.ghost{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-dasharray:2 6;stroke-linecap:round;opacity:.45}
+.chalk{fill:none;stroke:var(--chalk);stroke-width:3.2;stroke-linecap:round}
+.dot{fill:var(--hanko)}
+.fillink{fill:var(--ink)}
+.draw .ink[pathLength],.draw .chalk[pathLength]{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.1s ease-in-out forwards;animation-delay:calc(var(--i,0)*160ms)}
+.draw .fade{opacity:0;animation:fade .6s ease forwards;animation-delay:calc(var(--i,0)*160ms)}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fade{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.draw .ink[pathLength],.draw .chalk[pathLength],.draw .fade,.stamp.go{animation:none;stroke-dashoffset:0;opacity:1}.prog{transition:none}}
+.hidden-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.confirm{margin-top:10px}
+.ex{background:var(--sheet);border-radius:14px;padding:14px 16px;margin:16px 0 4px;border-left:4px solid var(--ink)}
+.ex.fun{border-left-color:var(--hanko)}
+.ex b{display:block;font:700 18px/1.3 var(--disp);margin-bottom:4px}
+.ex p{margin:0}
+details.more{border-top:1px dashed var(--edge);padding:4px 0}
+details.more:last-of-type{border-bottom:1px dashed var(--edge)}
+details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:700 17px/1.3 var(--disp);list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:"+";margin-left:auto;font:500 22px/1 var(--body);color:var(--soft)}
+details.more[open] summary::after{content:"–"}
+details.more>p{margin:0 0 12px}
+.row.tight{margin-top:10px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.nums b{display:block;font:700 clamp(32px,9vw,42px)/1 var(--disp)}
+.nums span{display:block;font-size:13px;line-height:1.35;color:var(--soft);margin-top:4px}
+.unitp{padding:14px 0;border-top:1px dashed var(--edge)}
+.unitp .uh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.unitp .uh b{font:700 18px/1.25 var(--disp)}
+.unitp .uh span{font-size:14px;color:var(--soft);white-space:nowrap}
+.unitp p{margin:6px 0 0}
+.bar{height:10px;border-radius:6px;background:var(--sheet);box-shadow:inset 0 0 0 1.5px var(--edge);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:6px}
+.here{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;color:var(--on-hanko);background:var(--hanko);border-radius:8px;padding:2px 8px}
+.games{display:grid;gap:12px;margin-top:16px}
+.game{background:var(--sheet);border-radius:16px;padding:16px;display:grid;grid-template-columns:86px minmax(0,1fr);gap:14px;align-items:center}
+.game svg{width:86px;height:auto}
+.game b{font:700 20px/1.25 var(--disp);display:block}
+.game p{margin:2px 0 10px;font-size:15px}
+.game button{min-height:44px;padding:8px 18px;font-size:15px}
+.hud{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:6px 0 10px}
+.hud b{font:700 20px/1.2 var(--disp)}
+.hud span{font-size:15px;color:var(--hanko);font-weight:700}
+.sheet.play{padding:8px}
+.sheet.play canvas{display:block;width:100%;aspect-ratio:4/3;touch-action:none;color:var(--ink);border-radius:10px;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.probe{position:absolute;width:0;height:0;overflow:hidden;color:var(--hanko)}
+.fb{font:700 20px/1.35 var(--disp);text-align:center;min-height:2.7em;margin:14px auto 0;max-width:30ch}
+.fb small{display:block;font:400 15px/1.4 var(--body);color:var(--soft)}
+.code{display:block;width:100%;margin-top:6px;font:13px/1.4 ui-monospace,Menlo,monospace;color:var(--ink);background:var(--paper);border:1.5px solid var(--edge);border-radius:10px;padding:10px;word-break:break-all;resize:vertical}
+.pips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.pips i{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--edge);display:grid;place-items:center;font:700 12px/1 var(--body);font-style:normal}
+.pips i.hi{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><div class="seal" aria-hidden="true">描</div><div><b>Slow lines</b><small>One small drill a day, then draw what you like</small></div></header>
+  <main id="view" aria-live="polite"><p>Opening your sketchbook…</p></main>
+</div>
+<nav id="nav" aria-label="Sections">
+  <button id="tab-today" type="button">Today</button>
+  <button id="tab-play" type="button">Play</button>
+  <button id="tab-path" type="button">Your path</button>
+</nav>
+<script>
+{
+const PLAYLIST = "https://www.youtube.com/playlist?list=PLqR-aNpyEIVd91GCwsyOS3oRn6eoRhyio";
+const UNITS = ["Lines from the shoulder","Ellipses and boxes","Soft forms","Light","Building with forms","Drawing from life"];
+const L = [
+ {id:"shoulder",u:0,art:"lines",title:"Draw from your shoulder",idea:"Peter's first habit: lines come from the shoulder, not the wrist. Keep the wrist still, the grip loose, and swing the whole arm.",steps:["Sit back so your arm can swing freely.","Draw straight lines across the page, each in one go.","Don't go back over a line. A wobbly one is still a good rep."],good:"Lines that are straight-ish and confident, even when they miss a little.",prompts:["Speed lines bursting behind a character mid-dash","A katana made only of long straight strokes","Rain falling on someone holding an umbrella"]},
+ {id:"ghost",u:0,art:"ghost",title:"Ghost it first",idea:"Before the pen touches paper, rehearse the motion in the air two or three times. Then commit in one stroke.",steps:["Put two dots on the page.","Ghost the line between them three times without touching.","Draw it in one go, then make new dots."],good:"Your line lands near the second dot without slowing down at the end.",prompts:["Two characters facing off, connected by a sight line","A spear thrown across the panel","A bridge between two cliffs"]},
+ {id:"spacing",u:0,art:"spacing",title:"Even spacing",idea:"Draw parallel lines with the same gap each time. Spacing trains your eye as much as your hand.",steps:["Draw one line, then another just beside it.","Keep the gap the same, judged by eye.","Turn the page whenever an angle feels awkward."],good:"A block of lines that looks like even fabric, not a ladder.",prompts:["Shade a hoodie with even parallel hatching","Window blinds casting stripes across a face","A city skyline full of evenly spaced windows"]},
+ {id:"arcs",u:0,art:"arcs",title:"Arcs",idea:"Curves come from the elbow and shoulder swinging. Aim for smooth arcs with the same bend each time.",steps:["Draw a row of arcs stacked like rainbows.","Keep the bend the same in each one.","Try them facing all four directions."],good:"Arcs with no flat spots or kinks.",prompts:["Hair blowing in the wind","A cape swirling around a hero","A crescent moon over rooftops"]},
+ {id:"waves",u:0,art:"waves",title:"Waves",idea:"An S-curve joins two arcs into one flow. Keep the arm moving through the middle instead of stopping.",steps:["Draw a long wave across the page.","Draw the next one alongside it.","Change the rhythm: tight waves, then lazy ones."],good:"Waves that feel like they could keep going, with no stall in the middle.",prompts:["A dragon coiling through clouds","Big ocean waves crashing on a rock","Ribbons trailing from a running character"]},
+ {id:"stop",u:0,art:"stop",title:"Land on the dot",idea:"Now stop exactly where you mean to. Start on one dot and finish on another, still at full speed.",steps:["Scatter pairs of dots across the page.","Ghost, then connect each pair.","Mix short lines with long ones."],good:"Most lines start and end on their dots, without hooks at the ends.",prompts:["A mecha built from clean straight panels","A constellation that turns into a creature","A crystal with sharp facets"]},
+ {id:"weight",u:0,art:"weight",title:"Line weight",idea:"Press harder where things are close or in shadow, lighter where they turn away. A tapered line looks alive.",steps:["Draw lines that start light and finish heavy.","Then flick: heavy start, thin tail.","Make the bottom edges of one drawing heavier."],good:"Each line goes thin to thick on purpose, not by accident.",prompts:["Ink a face with heavy outer lines and light inner ones","A flower whose petals taper to points","Clothing folds, heavy where the fabric tucks in"]},
+ {id:"ellipse",u:1,art:"ellipses",title:"Circles and ellipses",idea:"Draw an ellipse by going around the same shape two or three times in one smooth motion. The extra passes are part of it.",steps:["Ghost the oval in the air.","Touch down and go around two or three times.","Fill a page with small and big ones."],good:"Round ends with no points or flat sides.",prompts:["Big anime eyes with oval pupils and shines","A bowl of ramen seen at an angle","Bubbles around an underwater character"]},
+ {id:"degrees",u:1,art:"degrees",title:"Thin to round",idea:"An ellipse gets thinner the more you see it from the side. Practise the whole range, from a sliver to nearly a circle.",steps:["Draw a vertical line as the axis.","Stack ellipses on it, thin at the top, fat below.","Keep each one centred on the line."],good:"Ellipses that open up smoothly and stay balanced on the axis.",prompts:["A stack of coins or a skewer of dango","Someone tilting a cup towards you","Rings floating around a spirit"]},
+ {id:"box1",u:1,art:"box1",title:"Boxes with one point",idea:"Every depth line heads to a single vanishing point on the horizon. Boxes get much less scary once they share it.",steps:["Draw a horizon line with one dot on it.","Draw a few squares around the page.","Pull each corner towards the dot to make boxes."],good:"Every depth line aims at the dot.",prompts:["A school hallway seen straight on","Crates stacked in a back alley","The inside of a train carriage"]},
+ {id:"box2",u:1,art:"box2",title:"Boxes with two points",idea:"Turn the box so a corner faces you. Now each side runs to its own point, far apart on the horizon.",steps:["Put two dots far apart on a horizon line.","Draw a vertical line for the front corner.","Pull both sides to their dots, then close the box."],good:"Boxes that sit flat, with no twisted corners.",prompts:["A street corner with a vending machine","A treasure chest from a low angle","A boxy robot"]},
+ {id:"cyl",u:1,art:"cyl",title:"Cylinders",idea:"A cylinder is two ellipses joined by straight sides. The end farther from your eye level looks rounder.",steps:["Draw a straight axis line.","Put an ellipse at each end, square to the axis.","Join the sides, then tilt the axis and try again."],good:"Ends that feel round, and sides that just touch the ellipses.",prompts:["Arms and legs as cylinders, then dress them","A paper lantern","A glowing energy canister"]},
+ {id:"soft",u:2,art:"sausage",title:"Beans and sausages",idea:"Draw soft bean and sausage shapes, then wrap curved contour lines around them so they look round, not flat.",steps:["Draw a bean shape in one stroke.","Wrap a few contour lines around it like rings.","Bend and twist the next ones."],good:"The contour lines make you feel the back of the shape.",prompts:["A chubby cat built from beans","A caterpillar with a face","A strong arm built from sausage shapes"]},
+ {id:"overlap",u:2,art:"overlap",title:"Overlap",idea:"When one form sits in front of another, its edge cuts across the one behind. That single trick sells depth.",steps:["Draw a soft form.","Tuck another one behind it.","Keep the front line whole and stop the back line where it meets it."],good:"It's clear at a glance which shape is in front.",prompts:["A pile of mochi","Three characters standing close together","A creature with layered armour plates"]},
+ {id:"texture",u:2,art:"texture",title:"Texture",idea:"Texture says what a thing is made of. Let your marks follow the surface around the form instead of scribbling flat.",steps:["Draw three simple forms.","Give each a texture: fur, scales, bark.","Bend the marks with the curve of the surface."],good:"Textures that wrap around the form.",prompts:["A fluffy fox spirit","A dragon's scaly neck","An old tree with a hidden door"]},
+ {id:"light",u:3,art:"light",title:"Where the light comes from",idea:"Pick one light direction. The side facing away goes into shadow, and the object drops a shadow on the ground.",steps:["Draw a sphere and an arrow for the light.","Draw the line where light turns into shadow.","Fill the shadow side and the cast shadow."],good:"The shadow and the cast shadow both agree with the arrow.",prompts:["A face lit from below by a campfire","A face half in shadow, dramatic and moody","Something on your desk under one lamp"]},
+ {id:"focal",u:3,art:"focal",title:"Focal point",idea:"Put detail, contrast and your darkest darks where you want the eye to go. Keep everything else simpler.",steps:["Draw a small scene inside a box.","Pick one spot as the focus.","Add detail only there and leave the rest loose."],good:"Your eye goes straight to the spot you picked.",prompts:["A close-up panel of a character's eyes","A sword glinting on a busy battlefield","One lit window on a dark street"]},
+ {id:"combine",u:4,art:"combine",title:"Five basic forms",idea:"Nearly everything is a sphere, box, cylinder, cone or soft form. Join them together to build objects.",steps:["Draw one of each form.","Join two or three into one object.","Try a kettle, a robot head or a bottle."],good:"The object still reads as solid forms fitted together.",prompts:["A robot sidekick built only from basic forms","A potion bottle and its cork","A mascot made of a sphere and cylinders"]},
+ {id:"breakdown",u:4,art:"analysis",title:"Find the forms",idea:"Look at a real object and find its simple forms before any detail. Forms first, details last.",steps:["Pick something near you: a mug, a shoe, a controller.","Draw only its main forms, lightly.","Add a few details on top."],good:"You can still see the forms under the details.",prompts:["Your game controller, forms first","Your shoes on a character","Headphones designed for a character"]},
+ {id:"life",u:5,art:"plant",title:"Draw from life",idea:"Find a real plant, indoors or out. Draw it as quick small thumbnails, catching the big shape before any leaf.",steps:["Draw three thumbnails about the size of a matchbox.","Spend one or two minutes on each.","Pick the best one and draw it bigger."],good:"Thumbnails that catch the plant's overall shape, not every leaf.",prompts:["Turn the plant into a character's hair","Make the plant a tiny forest someone walks through","A potted plant with a face"]},
+ {id:"redesign",u:5,art:"redesign",title:"Redesign",idea:"Take a plant you drew and turn it into something new: a creature, a costume, a weapon or a vehicle.",steps:["Look back at your plant drawing.","Pick its best shape or pattern.","Design something new around it."],good:"Someone could guess which plant it came from.",prompts:["A plant monster for a battle anime","A samurai whose armour grew from leaves","A flying machine shaped like a seed pod"]},
+ {id:"layout",u:5,art:"layout",title:"Layout",idea:"Before a finished drawing, try two or three tiny thumbnails to decide where everything sits on the page.",steps:["Draw three small boxes.","Place your design differently in each one.","Pick the one that reads most clearly."],good:"One thumbnail clearly works better than the others.",prompts:["A manga cover for your redesign","A two-panel scene with your character","A poster for an anime you made up"]}
+];
+const EXTRA = ["Your favourite character, but sleepy","A shop that sells something impossible","A small creature guarding a big treasure","Someone mid-jump, wind in their clothes","A cosy room at night","Your own face as a manga character"];
+const X = {
+ shoulder:{why:"Shoulder lines are what make inking look clean and confident. Wrist lines wobble and curl at the ends.",ex:"Fill one page with about 30 straight lines, left to right. Then turn the paper and fill half a page top to bottom. Speed matters more than neatness.",fun:["Rain storm","Make it rain. Draw 30 long raindrops falling at the same slant, then add a tiny person with an umbrella getting soaked at the bottom."]},
+ ghost:{why:"Ghosting lets you hit an exact spot, like the corner of an eye or the tip of a sword, without sketchy restarts.",ex:"Put 10 pairs of dots around the page. For each pair, ghost the line 3 times, then draw it once. Do a second page if there's time.",fun:["Darts","Draw a small target on one side of the page and 8 dots around the edges. Ghost, then throw a line from each dot at the bullseye. Count how many hit."]},
+ spacing:{why:"Even spacing is what makes hatching, shading and screentone-style patterns look tidy instead of messy.",ex:"Draw 6 boxes about the size of a matchbox. Fill each with parallel lines at a different angle, keeping the gaps even.",fun:["Fabric shop","Draw 6 squares and turn each into a fabric: stripes, pinstripes, plaid, denim, a woven basket and one you invent. Name your shop."]},
+ arcs:{why:"Arcs are hair, eyelids, capes and every curved edge. Smooth arcs make a character look graceful.",ex:"Draw 4 rainbow stacks of 8 arcs each, facing up, down, left and right. Keep the bend the same within each stack.",fun:["Rainbow slide","Draw a rainbow of 7 arcs, then a smaller one inside it, then a smaller one. Add a creature sliding down the biggest one."]},
+ waves:{why:"Waves are flowing hair, ribbons, water and tails. They make a drawing feel like it's moving.",ex:"Draw about 15 long waves across the page, each beside the last. Then fill the rest with 10 short, tight ones.",fun:["Ocean","Fill the page with stacked waves, small at the top and big at the bottom. Put one little boat riding them somewhere."]},
+ stop:{why:"Stopping on purpose gives you clean corners, crisp mecha panels and sharp eyes, with no overshoots to erase.",ex:"Scatter 15 pairs of dots, some close and some far apart. Ghost and connect each pair, then circle the ones that landed.",fun:["Constellations","Scatter 12 star dots. Join them into a creature or an object with clean lines that start and stop on the stars, then give it a name."]},
+ weight:{why:"Line weight is the difference between a flat outline and an inked page that pops. Thick and thin lines add depth for free.",ex:"Draw 20 lines that go light to heavy, then 20 flicks that go heavy to thin. Then go over a quick doodle, making its outer and bottom lines heavier.",fun:["Hair flicks","Draw a head and give it a huge spiky anime hairdo made only of tapered flicks, thick at the roots and thin at the tips."]},
+ ellipse:{why:"Ellipses are eyes, pupils, bowls, wheels and the top of every cylinder. Rounder ellipses fix a lot of 'something looks off'.",ex:"Fill a page with 25 ellipses, going around 2 or 3 times for each. Mix tiny ones with big ones, and lean some at an angle.",fun:["Bubble bath","Fill a bathtub with bubbles, big and small and overlapping. Then add a duck or a character peeking out."]},
+ degrees:{why:"Knowing how thin an ellipse should be is what makes a cup, a wheel or a ring face the right way.",ex:"Draw 3 vertical lines. On each, stack 6 ellipses that go from a thin sliver at the top to almost a circle at the bottom.",fun:["Dango tower","Draw skewers of dango or a tower of donuts, each one seen a bit more from above as you go down. Give the top one a face."]},
+ box1:{why:"One-point boxes are how you draw hallways, classrooms, train carriages and any background seen straight on.",ex:"Draw a horizon line with one dot. Draw 8 boxes around it, some above, some below and some to the sides. Pull every depth line to the dot.",fun:["City block","Turn your boxes into buildings along a street that runs towards the dot. Add windows, shop signs and one tiny person."]},
+ box2:{why:"Two-point boxes are street corners, furniture and robots turned at an angle. This is where real 3D backgrounds start.",ex:"Put two dots far apart on a horizon. Draw 6 boxes, some near and some far. Check that each side heads to its dot.",fun:["Crate stack","Stack 6 boxes into a pile of crates in a warehouse. Write a silly label on each one, like 'Do not open: ghosts'."]},
+ cyl:{why:"Cylinders are arms, legs, necks, cans and pillars. Bodies get much easier once limbs are cylinders.",ex:"Draw 10 cylinders: 4 standing, 3 lying down and 3 tilted. Put an ellipse at each end and check it sits square to the axis.",fun:["Lanterns","Draw a string of paper lanterns hanging at different tilts. Add ribs around each one and a glow inside."]},
+ soft:{why:"Soft forms are how you draw chubby cats, muscles and squishy creatures that feel round instead of like cardboard.",ex:"Draw 12 beans and sausages, some bent and some twisted. Wrap 3 or 4 contour rings around each one.",fun:["Snack creatures","Draw 6 bean shapes and turn each into a creature with just a face, little legs and contour lines. Name them all."]},
+ overlap:{why:"Overlap is the cheapest way to show depth. It makes crowds, layers of hair and armour read clearly.",ex:"Draw 5 little piles of 3 soft forms each, tucked behind one another. Keep each front line whole and stop the back lines where they meet it.",fun:["Mochi pile","Stack a tower of 8 mochi so each one overlaps the one behind it. Put a tiny face on the one at the very top."]},
+ texture:{why:"Texture tells the viewer what something is made of, fur, scales, wood or cloth, without any colour.",ex:"Draw 6 simple forms. Give each a texture that follows its surface: fur, scales, bark, stone, knit and feathers.",fun:["Texture bingo","Draw a 3 by 3 grid and fill each square with a different texture as fast as you can. Can you get all nine?"]},
+ light:{why:"Light and shadow make a drawing feel solid and moody. Just picking one light direction makes a big difference.",ex:"Draw 4 spheres and 2 boxes. Give each a light arrow from a different side, then shade the dark side and draw the cast shadow.",fun:["Spotlight","Draw a character on a stage under one big spotlight. Everything facing away from the light goes dark."]},
+ focal:{why:"A focal point is how a manga panel pulls your eye to the face, the sword or the twist. It saves time too, since only one spot needs detail.",ex:"Draw 3 small boxed scenes. In each, pick one spot and give it the most detail and the darkest dark. Keep the rest simple.",fun:["Spot it","Draw a busy crowd or a messy room in a box, then make one thing stand out with the only solid black. Ask someone to find it."]},
+ combine:{why:"Building from forms is how you draw things from your head. Robots, props and vehicles are just forms joined together.",ex:"Draw a sphere, a box, a cylinder, a cone and a bean. Then build 3 objects, each from 2 or 3 of them.",fun:["Robot factory","Build 4 robots from basic forms only. One tiny, one huge, one cute and one scary."]},
+ breakdown:{why:"Seeing the forms inside real things lets you draw whatever you look at, and design new things that feel real.",ex:"Pick 3 things near you. Spend 2 minutes on each, drawing just the main forms lightly, then add a few details.",fun:["Desk raid","Grab the 3 nearest objects. Draw each one as forms only, then give each a face so they become characters."]},
+ life:{why:"Drawing real things fills your head with shapes you'd never invent, which makes your made-up designs richer.",ex:"Find a plant. Draw 3 thumbnails about the size of a matchbox, 2 minutes each, then redraw the best one bigger.",fun:["Plant portrait","Draw a plant as if it's posing for a portrait. Give it a frame, a name plate and a mood."]},
+ redesign:{why:"Redesigning is how character and creature designers find original ideas: they borrow shapes from nature, not from other artists.",ex:"Take your plant drawing and make 3 small designs from it: a creature, a costume and a weapon or a vehicle.",fun:["Creature card","Turn your plant into a monster for a card game. Draw it, then give it a name, a type and one special move."]},
+ layout:{why:"Thumbnails protect your best drawings. Deciding where things go first means fewer pages that don't work out.",ex:"Draw 3 boxes shaped like a page. Try your design in each: big and close, small and far, then off to one side. Pick one.",fun:["Cover shoot","Design 3 tiny covers for a manga starring your redesign, each with a title. Pick the one you'd buy."]}
+};
+L.forEach(l=>{ const x=X[l.id]; l.why=x.why; l.ex=x.ex; l.fun={n:x.fun[0],h:x.fun[1]}; });
+const PAYOFF = ["Cleaner inking, confident hair and speed lines, and even hatching.","Eyes, cups and props that sit right, and rooms and streets in perspective.","Bodies, creatures and clothes that feel round instead of flat.","Moody shading, and panels that pull the eye where you want it.","Drawing objects and robots from your head, not only from reference.","Your own original designs, and covers that look planned."];
+const NEED = 3;
+const KEY = "slowlines.v1";
+
+const pad = n => String(n).padStart(2,"0");
+const dayKey = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const today = () => dayKey(new Date());
+const ids = new Set(L.map(x=>x.id));
+
+function blank(){return {v:1,cur:0,days:{},log:{},best:{}}}
+function clean(s){
+  const o = blank();
+  if(!s||typeof s!=="object") return o;
+  const c = Number(s.cur); o.cur = Number.isInteger(c)&&c>=0&&c<L.length?c:0;
+  if(s.days&&typeof s.days==="object") for(const k of Object.keys(s.days)) if(ids.has(k)){const n=Number(s.days[k]); if(Number.isInteger(n)&&n>0&&n<10000) o.days[k]=n}
+  if(s.log&&typeof s.log==="object") for(const k of Object.keys(s.log)) if(/^\d{4}-\d\d-\d\d$/.test(k)){const e=s.log[k]; if(e&&ids.has(e.l)) o.log[k]={l:e.l,m:(e.m==="tired"||e.m==="fun")?e.m:"full"}}
+  if(s.best&&typeof s.best==="object") for(const k of ["line","ell"]){const n=Number(s.best[k]); if(Number.isInteger(n)&&n>=0&&n<=100) o.best[k]=n}
+  return o;
+}
+function merge(a,b){
+  const o = clean(a), x = clean(b);
+  o.cur = Math.max(o.cur,x.cur);
+  for(const k in x.days) o.days[k] = Math.max(o.days[k]||0,x.days[k]);
+  for(const k in x.log) if(!o.log[k]) o.log[k]=x.log[k];
+  for(const k in x.best) o.best[k] = Math.max(o.best[k]||0,x.best[k]);
+  return o;
+}
+let S = blank();
+try{ S = clean(JSON.parse(localStorage.getItem(KEY)||"null")) }catch(e){}
+
+let db=null, docRef=null, synced=false, writing=false, again=false;
+function saveLocal(){ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} }
+async function push(){
+  if(!docRef||!synced) return;
+  if(writing){again=true;return}
+  writing=true;
+  try{ await docRef.set(JSON.parse(JSON.stringify(S))) }catch(e){}
+  writing=false;
+  if(again){again=false;push()}
+}
+function save(){ saveLocal(); push() }
+
+let mv=null, mv_msg="", mv_val="";
+let view="today", sess=null, timerId=null, confirmReset=false, game=null, ro=null, gTimer=null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- drawings ---------- */
+const P = (d,c="ink") => `<path class="${c}" pathLength="1" d="${d}"/>`;
+const G = d => `<path class="ghost" d="${d}"/>`;
+const D = (x,y,r=4) => `<circle class="dot fade" cx="${x}" cy="${y}" r="${r}"/>`;
+const ell = (cx,cy,rx,ry) => `M${cx-rx} ${cy}a${rx} ${ry} 0 1 0 ${2*rx} 0a${rx} ${ry} 0 1 0 ${-2*rx} 0`;
+const r1 = n => Math.round(n*10)/10;
+function inter(p1,p2,p3,p4){const d=(p1[0]-p2[0])*(p3[1]-p4[1])-(p1[1]-p2[1])*(p3[0]-p4[0]);const t=((p1[0]-p3[0])*(p3[1]-p4[1])-(p1[1]-p3[1])*(p3[0]-p4[0]))/d;return [p1[0]+t*(p2[0]-p1[0]),p1[1]+t*(p2[1]-p1[1])]}
+const lerp=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
+const ln=(a,b)=>`M${r1(a[0])} ${r1(a[1])}L${r1(b[0])} ${r1(b[1])}`;
+
+const ART = {
+ lines(){let s="";const w=[4,-6,2,-3,7,-2,5];for(let i=0;i<7;i++){const y=34+i*22;s+=P(`M${36+w[i]} ${y+w[(i+2)%7]/3}L${286-w[(i+3)%7]} ${y-w[i]/4}`)}return s},
+ ghost(){const pr=[[[50,60],[190,40]],[[80,150],[270,110]],[[220,170],[290,60]]];let s="";pr.forEach(([a,b])=>{s+=G(`M${a[0]} ${a[1]+8}L${b[0]} ${b[1]+8}`)+G(`M${a[0]} ${a[1]-7}L${b[0]} ${b[1]-7}`)+P(ln(a,b))+D(a[0],a[1])+D(b[0],b[1])});return s},
+ spacing(){let s="";for(let i=0;i<11;i++){const x=60+i*19;s+=P(`M${x} 170L${x+70} 30`)}return s},
+ arcs(){let s="";for(let i=0;i<6;i++){s+=P(`M${44+i*14} 176Q160 ${36+i*26} ${276-i*14} 176`)}return s},
+ waves(){let s="";for(let i=0;i<5;i++){const y=44+i*30,a=16+i*2;s+=P(`M24 ${y}C70 ${y-a} 110 ${y+a} 160 ${y}S250 ${y-a} 296 ${y}`)}return s},
+ stop(){const pr=[[[40,40],[150,70]],[[180,30],[290,52]],[[60,120],[110,180]],[[140,110],[280,150]],[[200,180],[296,176]],[[30,90],[120,96]]];return pr.map(([a,b])=>P(ln(a,b))+D(a[0],a[1],4.5)+D(b[0],b[1],4.5)).join("")},
+ weight(){let s="";for(let i=0;i<6;i++){const y=36+i*26,x1=40+(i%2)*20,x2=280-(i%3)*14,w=1.5+i*0.9;const t=i%2?`M${x1} ${y}Q${(x1+x2)/2} ${y-w} ${x2} ${y-w*.2}Q${(x1+x2)/2} ${y+w} ${x1} ${y}Z`:`M${x1} ${y-w}Q${(x1+x2)/2} ${y-w*.4} ${x2} ${y}Q${(x1+x2)/2} ${y+w*.4} ${x1} ${y+w}Z`;s+=`<path class="fillink fade" d="${t}"/>`}return s},
+ ellipses(){const e=[[90,70,56,30],[220,64,48,38],[110,150,70,26],[236,150,46,22],[176,110,22,14]];return e.map(([x,y,a,b])=>P(ell(x,y,a,b))+P(ell(x+1.5,y-1,a-1,b+1),"ink thin")).join("")},
+ degrees(){let s=P("M160 14V190","ink thin");[3,7,12,18,25,33].forEach((ry,i)=>{s+=P(ell(160,26+i*30,92-i*2,ry/1.6))});return s},
+ box1(){const vp=[160,56];let s=P("M10 56H310","ink thin")+D(160,56,5);[[30,100,58],[226,96,62],[120,140,50],[34,10,40],[250,6,44]].forEach(([x,y,w])=>{const f=[[x,y],[x+w,y],[x+w,y+w],[x,y+w]];const b=f.map(p=>lerp(p,vp,.32));f.forEach(p=>s+=G(ln(p,vp)));s+=P(`M${x} ${y}h${w}v${w}h${-w}Z`);s+=P(b.map((p,i)=>(i?"L":"M")+r1(p[0])+" "+r1(p[1])).join("")+"Z","ink thin");f.forEach((p,i)=>s+=P(ln(p,b[i]),"ink thin"))});return s},
+ box2(){const v1=[-40,52],v2=[360,52];let s=P("M0 52H320","ink thin")+D(6,52,5)+D(314,52,5);[[160,96,170,.34,.3],[70,120,170,.3,.18],[250,110,180,.2,.36]].forEach(([x,t,b,k1,k2])=>{const T=[x,t],B=[x,b],Lt=lerp(T,v1,k1),Lb=lerp(B,v1,k1),Rt=lerp(T,v2,k2),Rb=lerp(B,v2,k2),F=inter(Lt,v2,Rt,v1);s+=P(ln(T,B))+P(ln(T,Lt)+ln(B,Lb)+ln(Lt,Lb))+P(ln(T,Rt)+ln(B,Rb)+ln(Rt,Rb))+P(ln(Lt,F)+ln(Rt,F),"ink thin")});return s},
+ cyl(){let s=P(ell(90,46,46,10))+P("M44 46V160M136 46V160")+P("M44 160A46 16 0 0 0 136 160")+P("M44 160A46 16 0 0 1 136 160","ghost");s+=`<g transform="rotate(-32 228 104)">`+P("M228 20V190","ghost")+P(ell(228,44,40,12))+P("M188 44V156M268 44V156")+P("M188 156A40 17 0 0 0 268 156")+`</g>`;return s},
+ sausage(){let s=P("M60 70C40 72 34 112 60 122C100 136 160 104 218 116C262 126 290 98 274 74C258 52 210 74 160 70C120 67 84 68 60 70Z");[[84,70,120],[118,69,118],[152,70,112],[188,74,112],[224,76,114],[254,72,108]].forEach(([x,a,b],i)=>{s+=P(`M${x} ${a}Q${x+12+i} ${(a+b)/2} ${x} ${b}`,"ink thin")});s+=P(ell(120,166,56,20))+P("M90 152Q98 166 90 182M120 146Q130 166 120 186M150 150Q158 166 150 182","ink thin")+P("M210 128A18 6 0 0 1 240 132","chalk");return s},
+ overlap(){return `<defs><mask id="mk"><rect width="320" height="200" fill="#fff"/><circle cx="130" cy="118" r="60" fill="#000"/></mask></defs><g mask="url(#mk)">${P(ell(210,92,58,54))}${P("M178 60Q170 92 178 128","ink thin")}</g>${P(ell(130,118,58,56))}${P("M96 90Q86 118 96 150","ink thin")}${P("M104 156A50 30 0 0 0 166 158","ink thin")}`},
+ texture(){let s=`<defs><clipPath id="c1"><circle cx="62" cy="100" r="46"/></clipPath><clipPath id="c2"><circle cx="160" cy="100" r="46"/></clipPath><clipPath id="c3"><circle cx="258" cy="100" r="46"/></clipPath></defs>`;s+=P(ell(62,100,46,46))+P(ell(160,100,46,46))+P(ell(258,100,46,46));let f="";for(let a=0;a<360;a+=24){for(const r of[14,30]){const x=62+Math.cos(a*Math.PI/180)*r,y=100+Math.sin(a*Math.PI/180)*r;f+=`M${r1(x)} ${r1(y)}l${r1(Math.cos((a+40)*Math.PI/180)*9)} ${r1(Math.sin((a+40)*Math.PI/180)*9)}`}}s+=`<g clip-path="url(#c1)">${P(f,"ink thin")}</g>`;let sc="";for(let r=0;r<6;r++)for(let c=0;c<6;c++){const x=118+c*16+(r%2)*8,y=64+r*14;sc+=`M${x} ${y}q8 10 16 0`}s+=`<g clip-path="url(#c2)">${P(sc,"ink thin")}</g>`;let b="";for(let i=0;i<8;i++){const x=220+i*11;b+=`M${x} 50q${i%2?6:-6} 25 0 50t0 50`}s+=`<g clip-path="url(#c3)">${P(b,"ink thin")}</g>`;return s},
+ light(){return `<defs><clipPath id="sp"><circle cx="150" cy="96" r="58"/></clipPath><pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path d="M0 0V6" stroke="currentColor" stroke-width="2"/></pattern></defs><g style="color:var(--ink)"><path class="fade" fill="url(#h)" d="M200 156C230 176 290 178 296 166C300 152 250 146 200 150Z"/><g clip-path="url(#sp)"><path class="fade" fill="url(#h)" fill-rule="evenodd" d="M0 0H320V200H0Z${ell(128,74,62,62)}"/></g></g>${P(ell(150,96,58,58))}${P("M108 52A60 60 0 0 1 160 40","chalk")}${P("M30 14L84 44M84 44l-14 0M84 44l-6-12")}${P("M150 158H300","ink thin")}`},
+ focal(){let s=P("M20 16H300V184H20Z","ink thin");s+=P("M40 160C70 140 90 150 120 130M44 120q20-30 50-10M240 50q20 10 40-6M230 160q30-20 56 0M60 50q30 10 50-8","ink thin");s+=P(ell(196,98,40,24))+P(ell(196,98,16,16))+`<circle class="fillink fade" cx="196" cy="98" r="11"/>`+`<circle cx="191" cy="93" r="3.5" fill="var(--chalk)" class="fade"/>`+P("M152 90Q196 56 240 90M152 106Q196 130 240 106","ink");return s+D(278,30,6)},
+ combine(){let s=P("M112 70h96v72h-96z")+P("M112 70l18-16h96l-18 16M226 54v72l-18 16","ink");s+=P(ell(140,104,13,13))+P(ell(180,104,13,13))+`<circle class="fillink fade" cx="140" cy="104" r="5"/><circle class="fillink fade" cx="180" cy="104" r="5"/>`;s+=P("M144 142v20M176 142v20")+P(ell(160,166,26,7))+P("M160 54L170 18L180 50","ink")+P(ell(172,16,6,6))+P("M100 100A12 18 0 0 0 100 124M220 100","ink thin");return s},
+ analysis(){let s=P(ell(130,52,56,14),"ghost")+P(ell(130,52,56,14))+P("M74 52V150M186 52V150")+P("M74 150A56 18 0 0 0 186 150")+P("M186 76C232 70 234 130 186 128M186 90C214 88 214 116 186 114","ink");s+=P("M96 96Q130 108 166 96","ink thin")+P("M90 70V140","chalk")+P("M230 40l50 0M230 40l0 0","ghost");return s},
+ plant(){let s="";[[22,40],[118,40],[214,40]].forEach(([x,y],i)=>{s+=P(`M${x} ${y}h84v110h-84z`,"ink thin");const cx=x+42;s+=P(`M${cx} 140V${92-i*6}`)+P(`M${cx} ${110}Q${cx-30} ${96} ${cx-26} ${70+i*4}Q${cx-6} ${82} ${cx} ${106}`)+P(`M${cx} 100Q${cx+28} ${86} ${cx+30} ${60+i*6}Q${cx+8} ${70} ${cx} ${96}`)+P(`M${cx-14} 140h28l-4 6h-20z`,"ink thin")});s+=D(256,172,6);return s},
+ redesign(){let s=P("M50 160Q40 90 90 40Q120 100 50 160Z")+P("M50 160Q70 110 90 40","ink thin")+P("M130 100h44M164 90l12 10-12 10");s+=P(ell(250,120,38,36))+P("M220 96Q200 50 232 30Q244 70 230 92M276 92Q300 52 286 26Q264 60 266 90","ink")+P("M232 30Q236 60 232 88M286 26Q276 58 270 88","ink thin")+`<circle class="fillink fade" cx="236" cy="120" r="5"/><circle class="fillink fade" cx="264" cy="120" r="5"/>`+P("M240 138q10 7 20 0","ink thin");return s},
+ layout(){let s="";[[20,true],[116,false],[212,false]].forEach(([x],i)=>{s+=P(`M${x} 40h88v120h-88z`);const pos=[[x+44,100,30],[x+26,70,16],[x+70,140,22]][i];s+=P(ell(pos[0],pos[1],pos[2],pos[2]),"ink thin")+P(`M${x+6} 150h${76}`,"ink thin")});s+=P("M146 176l10 10 22-24","ink")+`<path class="fade" d="M136 172l10 10 22-24" fill="none" stroke="var(--hanko)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;return s}
+};
+function art(name,anim=true){
+  let inner = "";
+  try{ inner = ART[name]() }catch(e){ inner="" }
+  return `<svg viewBox="0 0 320 200" role="img" aria-label="Example of the drill" class="${anim?"draw":""}">${inner}</svg>`;
+}
+function stagger(root){ let i=0; root.querySelectorAll("svg.draw [pathLength], svg.draw .fade").forEach(el=>el.style.setProperty("--i",i++)); }
+
+/* ---------- helpers ---------- */
+function streakDays(){ return Object.keys(S.log).length }
+function practicedToday(){ return !!S.log[today()] }
+function lastDays(n){ const out=[]; const d=new Date(); d.setHours(12); for(let i=n-1;i>=0;i--){const x=new Date(d); x.setDate(d.getDate()-i); out.push(dayKey(x))} return out }
+function fmt(sec){ sec=Math.max(0,Math.ceil(sec)); return Math.floor(sec/60)+":"+pad(sec%60) }
+function lessonDay(l){ return S.days[l.id]||0 }
+
+/* ---------- views ---------- */
+function show(v){
+  if(v!=="path"){ mv=null; mv_msg=""; mv_val="" }
+  view=v; render();
+  try{ window.scrollTo({top:0}) }catch(e){}
+}
+function render(){
+  const m=$("view");
+  $("nav").hidden = (view==="timer");
+  const tab = view==="path"?"path":view==="play"?"play":"today";
+  for(const t of ["today","play","path"]) $("tab-"+t).setAttribute("aria-current", t===tab?"page":"false");
+  try{ ro&&ro.disconnect() }catch(e){} ro=null; clearTimeout(gTimer);
+  m.innerHTML = ({today:vToday,learn:vLearn,timer:vTimer,draw:vDraw,done:vDone,path:vPath,play:vPlay}[view]||vToday)();
+  stagger(m);
+  bind();
+  if(view==="play"&&game&&!game.over) initGame();
+}
+function vToday(){
+  const l=L[S.cur], n=lessonDay(l), done=practicedToday();
+  const week=lastDays(14).map(k=>`<i class="${S.log[k]?"on":""} ${k===today()?"today":""}" title="${k}"></i>`).join("");
+  const head = done
+    ? `<h1>You drew today.</h1><p class="soft">That's the whole job. Come back tomorrow for the next bit.</p>`
+    : `<h1>${esc(l.title)}</h1><p class="soft">${n===0?"A new drill for today.":`Day ${n+1} with this drill. A few days on each one is how it sticks.`}</p>`;
+  const btns = done
+    ? `<div class="row"><button id="b-again" type="button">Practise again</button><button id="b-free" class="main" type="button">Just draw something</button></div>`
+    : `<div class="row"><button id="b-full" class="main" type="button">Start · 7 minutes</button></div><div class="row tight"><button id="b-fun" type="button">Fun version · ${esc(l.fun.n)}</button><button id="b-tired" type="button">Too tired · 2 minutes</button></div>`;
+  return `${head}<div class="sheet">${art(l.art)}<span class="tag">Lesson ${S.cur+1} of ${L.length} · ${esc(UNITS[l.u])}</span></div>${done?"":`<p style="margin-top:14px"><b>Why it matters:</b> ${esc(l.why)}</p>`}${btns}
+  <div class="stats"><div><div class="big">${streakDays()}</div><span>${streakDays()===1?"day":"days"} drawn so far</span></div><div style="flex:1 1 200px"><span>Last two weeks</span><div class="week" aria-hidden="true">${week}</div></div></div>
+  <p class="note" style="margin-top:18px">Missed a day? Nothing resets. Pick it up whenever you're ready.</p>`;
+}
+function vLearn(){
+  const l=L[sess.li], m=sess.mode;
+  const sub = m==="tired"?"Easy version · 2 minutes":m==="fun"?"Fun version · 7 minutes":"Today's drill · 7 minutes";
+  const warm = m!=="tired"&&sess.phases.length>1 ? `<p class="note" style="margin:8px 0 0">The timer starts with 1 minute of loose straight lines to warm up, then 6 minutes on this.</p>` : "";
+  const ex = m==="tired" ? `<div class="ex"><b>Just this</b><p>${esc(l.steps[1])} Any lines count today.</p></div>`
+    : m==="fun" ? `<div class="ex fun"><b>${esc(l.fun.n)}</b><p>${esc(l.fun.h)}</p>${warm}</div>`
+    : `<div class="ex"><b>The exercise</b><p>${esc(l.ex)}</p>${warm}</div>`;
+  return `<p class="soft" style="margin:0">${sub}</p><h1>${esc(l.title)}</h1><p>${esc(l.idea)}</p>
+  <div class="sheet">${art(l.art)}<div class="row" style="margin-top:6px;justify-content:space-between;align-items:center"><button id="b-replay" class="quiet" type="button">Watch it draw again</button><a href="${PLAYLIST}" target="_blank" rel="noopener" class="note">Peter's videos</a></div></div>
+  ${ex}
+  <details class="more"${m==="tired"?"":" open"}><summary>Why this helps</summary><p>${esc(l.why)}</p></details>
+  <details class="more"><summary>How to do it well</summary><ol class="steps">${l.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol><div class="good"><b>What good looks like</b>${esc(l.good)}</div></details>
+  <div class="row"><button id="b-go" class="main" type="button">Start the timer</button><button id="b-back" class="quiet" type="button">Not now</button></div>`;
+}
+function phasesFor(li,mode){
+  const l=L[li];
+  if(mode==="tired") return [{t:l.title,n:l.steps[1],s:120}];
+  const n = mode==="fun" ? l.fun.n+": "+l.fun.h : l.ex;
+  if(li>=7) return [{t:"Quick lines warm-up",n:"Straight lines from the shoulder, any direction.",s:60},{t:l.title,n,s:360}];
+  return [{t:l.title,n,s:420}];
+}
+function vTimer(){
+  const ph=sess.phases[sess.pi], C=2*Math.PI*140;
+  const frac = sess.left/ph.s;
+  const step = sess.phases.length>1?`<p class="soft center" style="margin:0">Part ${sess.pi+1} of ${sess.phases.length}</p>`:"";
+  return `${step}<div class="ring"><svg viewBox="0 0 300 300" aria-hidden="true"><circle class="track" cx="150" cy="150" r="140"/><circle id="prog" class="prog" cx="150" cy="150" r="140" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-frac)}"/></svg><div class="t"><div><span id="clock">${fmt(sess.left)}</span><small>${sess.running?"keep the pen moving":"paused"}</small></div></div></div>
+  <div class="phase"><b>${esc(ph.t)}</b><p class="soft">${esc(ph.n)}</p></div>
+  <div class="row"><button id="b-pause" type="button">${sess.running?"Pause":"Resume"}</button><button id="b-finish" class="main" type="button">${sess.pi<sess.phases.length-1?"Next part":"I'm done"}</button></div>
+  <p class="note center" style="margin-top:14px">Stopping early still counts. Showing up is the practice.</p>`;
+}
+function vDraw(){
+  const p=sess.prompts[sess.pk%sess.prompts.length];
+  return `<p class="soft" style="margin:0">Warm-up done</p><h1>Now draw whatever you want.</h1><p>Here's an idea if you'd like one. It uses today's drill without feeling like homework.</p>
+  <div class="card"><div class="prompt" id="prompt">${esc(p)}</div><button id="b-shuffle" class="quiet" type="button">Show another idea</button></div>
+  <div class="row"><button id="b-drew" class="main" type="button">I'm done drawing</button></div>
+  <p class="note" style="margin-top:12px">No timer here. Draw for two minutes or two hours, or skip it. Your day is already saved.</p>`;
+}
+function vDone(){
+  const l=L[sess.li], n=lessonDay(l);
+  let next="";
+  if(sess.unlocked) next=`<div class="card"><b style="font:700 19px/1.3 var(--disp)">A new lesson is waiting for next time.</b><p class="soft" style="margin:6px 0 0">You spent ${NEED} days on ${esc(l.title.toLowerCase())}. It stays on your path whenever you want to come back to it.</p></div>`;
+  else if(sess.li===S.cur && S.cur<L.length-1 && n>=1) next=`<div class="card"><p style="margin:0">Peter's advice is to stay with a drill for a few days. ${n<NEED?`This was day ${n} of ${NEED} on this one.`:""} If it already feels easy, you can move on now.</p><div class="row"><button id="b-skip" type="button">Unlock the next lesson</button></div></div>`;
+  else if(S.cur===L.length-1 && n>=NEED) next=`<div class="card"><p style="margin:0">You've walked the whole path. Open any lesson from Your path and keep going at your own pace.</p></div>`;
+  return `<div class="center"><div class="stamp go" aria-hidden="true">済</div><h1>Done for today.</h1><p class="soft">${streakDays()} ${streakDays()===1?"day":"days"} drawn so far. Slow and steady.</p></div>${next}
+  <div class="row"><button id="b-home" class="main" type="button">Back to today</button><button id="b-toplay" class="quiet" type="button">Play a quick game</button></div>`;
+}
+function vPath(){
+  let out=`<h1>Your path</h1>`+vPlan()+`<h2>Lessons so far</h2><p class="soft">You only see where you've been and where you are. The next lesson shows up after ${NEED} days on the current one, or sooner if you choose.</p>`;
+  let lastU=-1;
+  const shown=L.slice(0,S.cur+1);
+  out+=`<ul class="lessons">`;
+  shown.forEach((l,i)=>{
+    if(l.u!==lastU){lastU=l.u; out+=`</ul><p class="unit">${esc(UNITS[l.u])}</p><ul class="lessons">`}
+    const n=lessonDay(l), cur=i===S.cur;
+    out+=`<li><div><b>${esc(l.title)}</b><span>${cur?"Now · ":""}${n} ${n===1?"day":"days"} practised</span></div><button type="button" data-li="${i}">Practise</button></li>`;
+  });
+  if(S.cur<L.length-1) out+=`<li class="lock"><div><b>Something new</b><span>Unlocks after a few more days</span></div></li>`;
+  out+=`</ul>`;
+  out+=`<h2>The course</h2><p>These drills are my short summary of Peter Han's Dynamic Sketching course, written in my own words. Watch the videos any time you want more detail.</p><p><a href="${PLAYLIST}" target="_blank" rel="noopener">Open the playlist on YouTube</a></p>
+  <h2>Your progress</h2><p class="soft" id="where">${synced?"Saved to your Claude account, so it follows you between devices, and also kept on this device.":(window.claude?"Saved on this device. It also saves to your Claude account when that's available.":"Saved in this app on this phone.")}</p>
+  <h2>Move your progress</h2><p class="soft">Carry your days between the claude.ai version and the phone app. Copy the code in one, then paste it into the other. Both sets of days are combined, so nothing gets lost.</p>
+  <div class="row"><button id="b-exp" type="button">Copy my progress code</button><button id="b-imp" type="button">Paste a code</button></div>
+  ${mv==="exp"?`<div class="card"><label class="note" for="mv-code">Your code${mv_msg?" · "+esc(mv_msg):""}</label><textarea id="mv-code" class="code" readonly rows="4"></textarea><p class="note" style="margin:8px 0 0">If it didn't copy by itself, press and hold the code, choose Select all, then Copy.</p></div>`:""}
+  ${mv==="imp"?`<div class="card"><label class="note" for="mv-in">Paste the code here</label><textarea id="mv-in" class="code" rows="4" autocomplete="off" spellcheck="false"></textarea><div class="row"><button id="b-imp-go" class="main" type="button">Bring it in</button></div>${mv_msg?`<p style="margin:10px 0 0">${esc(mv_msg)}</p>`:""}</div>`:""}
+  <div>${confirmReset?`<p>Start over from lesson 1? Your drawn days will be cleared.</p><div class="row"><button id="b-reset-yes" class="red" type="button">Clear and start over</button><button id="b-reset-no" type="button">Keep my progress</button></div>`:`<button id="b-reset" class="quiet" type="button">Start over</button>`}</div>`;
+  return out;
+}
+
+function unitInfo(){
+  return UNITS.map((name,u)=>{
+    const ls=L.map((l,i)=>({l,i})).filter(x=>x.l.u===u);
+    const days=ls.length*NEED;
+    let got=0; for(const x of ls) got += x.i<S.cur ? NEED : Math.min(NEED,S.days[x.l.id]||0);
+    return {name,u,days,got,first:ls[0].i,last:ls[ls.length-1].i};
+  });
+}
+function vPlan(){
+  const info=unitInfo(), total=info.reduce((a,b)=>a+b.days,0), max=Math.max(...info.map(x=>x.days));
+  const mins=total*7, hrs=Math.round(mins/60);
+  const doneDays=info.reduce((a,b)=>a+b.got,0);
+  let out=`<div class="card"><div class="nums"><div><b>7</b><span>minutes a day, or 2 on tired days</span></div><div><b>${NEED}</b><span>days on each lesson</span></div><div><b>${total}</b><span>practice days in all, about ${hrs} hours</span></div></div>
+  <p class="soft" style="margin:14px 0 0">That's roughly two to three months if you draw on most days. There's no deadline, and nothing resets if you stop for a while. ${doneDays?`You've done ${doneDays} of the ${total} so far.`:""}</p></div>
+  <h2>What each part gets you</h2>`;
+  for(const x of info){
+    const here = S.cur>=x.first && S.cur<=x.last;
+    out+=`<div class="unitp"><div class="uh"><b>${esc(x.name)}</b><span>${x.days} days</span></div><div class="bar" style="width:${Math.max(18,Math.round(x.days/max*100))}%"><i style="width:${Math.round(x.got/x.days*100)}%"></i></div><p>${esc(PAYOFF[x.u])}</p>${here?`<span class="here">You are here</span>`:""}</div>`;
+  }
+  return out;
+}
+
+/* ---------- moving progress ---------- */
+const CODE_TAG="SLOWLINES1.";
+function exportCode(){ return CODE_TAG+btoa(unescape(encodeURIComponent(JSON.stringify(S)))) }
+function importCode(txt){
+  const t=String(txt||"").replace(/\s+/g,""), i=t.indexOf(CODE_TAG);
+  if(i<0) return "That doesn't look like a Slow lines code. It should start with SLOWLINES1.";
+  let data; try{ data=JSON.parse(decodeURIComponent(escape(atob(t.slice(i+CODE_TAG.length))))) }catch(e){ return "That code seems cut off. Try copying it again." }
+  const x=clean(data); if(!Object.keys(x.log).length && !x.cur && !Object.keys(x.days).length && !Object.keys(x.best).length) return "That code didn't have any progress in it.";
+  S=merge(S,x); save(); const n=streakDays();
+  return `Done. You're on lesson ${S.cur+1}, with ${n} ${n===1?"day":"days"} drawn.`;
+}
+
+/* ---------- games ---------- */
+const ROUNDS=10;
+function word(s){ return s>=90?"Clean!":s>=75?"Nice":s>=55?"Getting there":"Swing from the shoulder" }
+function newTarget(k){
+  const R=Math.random;
+  if(k==="line"){
+    for(let n=0;n<50;n++){ const a=[.1+R()*.8,.12+R()*.76], b=[.1+R()*.8,.12+R()*.76]; if(Math.hypot(a[0]-b[0],(a[1]-b[1])*.75)>.45) return {a,b} }
+    return {a:[.15,.3],b:[.85,.7]};
+  }
+  const rx=.16+R()*.15; return {cx:.5+(R()-.5)*.12,cy:.5+(R()-.5)*.1,rx,ratio:.35+R()*.6,rot:R()*Math.PI};
+}
+function scoreLine(p,a,b,W){
+  const d=(u,v)=>Math.hypot(u[0]-v[0],u[1]-v[1]), f=p[0], l=p[p.length-1];
+  if(d(f,b)+d(l,a) < d(f,a)+d(l,b)) [a,b]=[b,a];
+  const chord=d(f,l); if(p.length<3||chord<W*.08) return null;
+  let dev=0; for(const q of p){ const t=Math.abs((l[0]-f[0])*(f[1]-q[1])-(f[0]-q[0])*(l[1]-f[1]))/chord; if(t>dev) dev=t }
+  const e=(d(f,a)+d(l,b))/2;
+  return Math.max(0,Math.min(100,Math.round(100-Math.min(45,dev/chord*450)-Math.min(45,e/W*270))));
+}
+function scoreEll(p,E){
+  if(p.length<8) return null;
+  const c=Math.cos(-E.rot), s=Math.sin(-E.rot), bins=new Set(); let err=0;
+  for(const q of p){ const dx=q[0]-E.cx, dy=q[1]-E.cy, x=dx*c-dy*s, y=dx*s+dy*c, u=x/E.rx, v=y/E.ry; err+=Math.abs(Math.hypot(u,v)-1); bins.add(Math.floor((Math.atan2(v,u)+Math.PI)/(2*Math.PI)*36)%36) }
+  err/=p.length; const cov=bins.size/36;
+  if(cov<.3) return null;
+  return Math.max(0,Math.min(100,Math.round((100-Math.min(70,err*250))*Math.pow(cov,1.5))));
+}
+function startGame(k){ game={k,round:0,scores:[],combo:0,t:newTarget(k),over:false}; show("play") }
+const GLINE=`<svg viewBox="0 0 86 64" aria-hidden="true"><circle class="dot" cx="12" cy="48" r="5"/><circle class="dot" cx="74" cy="14" r="5"/><path class="ink" d="M13 47L73 15"/></svg>`;
+const GELL=`<svg viewBox="0 0 86 64" aria-hidden="true"><ellipse class="ghost" cx="43" cy="32" rx="34" ry="18" transform="rotate(-18 43 32)"/><path class="ink" d="M12 40C8 24 40 10 64 14S82 34 60 46 14 52 12 40"/></svg>`;
+function vPlay(){
+  if(!game){
+    const b=S.best;
+    return `<h1>Play</h1><p class="soft">Two little games for a break or a warm-up. Use a finger or a stylus, and swing the stroke like you would on paper. The paper drills are still the real practice, so these don't count as a drawing day.</p>
+    <div class="games"><div class="game">${GLINE}<div><b>Dot to dot</b><p>Join the two dots with one straight stroke. Ten rounds.${b.line!=null?` Your best: ${b.line}.`:""}</p><button id="b-g-line" class="main" type="button">Play</button></div></div>
+    <div class="game">${GELL}<div><b>Ellipse trace</b><p>Go around the dotted ellipse in one smooth loop. Ten rounds.${b.ell!=null?` Your best: ${b.ell}.`:""}</p><button id="b-g-ell" class="main" type="button">Play</button></div></div></div>`;
+  }
+  const name = game.k==="line"?"Dot to dot":"Ellipse trace";
+  if(game.over){
+    const avg=Math.round(game.scores.reduce((a,b)=>a+b,0)/game.scores.length);
+    const pips=game.scores.map(s=>`<i class="${s>=80?"hi":""}">${s}</i>`).join("");
+    return `<div class="center"><p class="soft" style="margin:0">${name}</p><h1>${avg} points</h1><p class="soft">${game.newBest?"That's your best so far.":`Your best is ${S.best[game.k]}.`} ${avg>=80?"Those are steady lines.":"Every round trains the swing, whatever the number says."}</p></div><div class="pips" aria-label="Round scores">${pips}</div>
+    <div class="row"><button id="b-g-again" class="main" type="button">Play again</button><button id="b-g-back" type="button">Other game</button></div>`;
+  }
+  const hint = game.k==="line"?"Swing one straight stroke from dot to dot.":"Go around the dotted ellipse in one smooth loop.";
+  return `<p class="soft" style="margin:0">${name}</p><div class="hud"><b id="g-round">Round ${game.round+1} of ${ROUNDS}</b><span id="g-combo">${game.combo>=2?game.combo+" clean in a row":""}</span></div>
+  <div class="sheet play"><canvas id="cv" role="img" aria-label="Drawing area for ${name}"></canvas><span class="probe" id="probe"></span></div>
+  <p class="fb" id="fb" aria-live="polite">${hint}</p>
+  <div class="row"><button id="b-g-stop" class="quiet" type="button">Stop</button></div>`;
+}
+function initGame(){
+  const cv=$("cv"); if(!cv||!cv.getContext) return;
+  const ctx=cv.getContext("2d"); if(!ctx) return;
+  const g=game; let W=0,H=0,pts=[],drawing=false,locked=false,shown=null,pid=null;
+  const tgt=()=>{ const t=g.t; if(g.k==="line") return {a:[t.a[0]*W,t.a[1]*H],b:[t.b[0]*W,t.b[1]*H]}; return {cx:t.cx*W,cy:t.cy*H,rx:t.rx*W,ry:t.rx*W*t.ratio,rot:t.rot} };
+  function paint(){
+    const ink=getComputedStyle(cv).color, red=getComputedStyle($("probe")||cv).color, T=tgt();
+    ctx.clearRect(0,0,W,H); ctx.lineCap="round"; ctx.lineJoin="round";
+    if(g.k==="line"){
+      if(shown!=null){ ctx.strokeStyle=red; ctx.globalAlpha=.55; ctx.lineWidth=2; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(...T.a); ctx.lineTo(...T.b); ctx.stroke(); ctx.globalAlpha=1 }
+      ctx.fillStyle=red; for(const q of [T.a,T.b]){ ctx.beginPath(); ctx.arc(q[0],q[1],Math.max(6,W*.018),0,Math.PI*2); ctx.fill() }
+    }else{
+      ctx.strokeStyle=shown!=null?red:ink; ctx.globalAlpha=shown!=null?.6:.4; ctx.lineWidth=shown!=null?2:1.6; ctx.setLineDash(shown!=null?[]:[3,8]);
+      ctx.beginPath(); ctx.ellipse(T.cx,T.cy,T.rx,T.ry,T.rot,0,Math.PI*2); ctx.stroke(); ctx.globalAlpha=1; ctx.setLineDash([]);
+    }
+    if(pts.length>1){ ctx.strokeStyle=ink; ctx.lineWidth=Math.max(2.5,W*.008); ctx.beginPath(); ctx.moveTo(...pts[0]); for(const q of pts) ctx.lineTo(...q); ctx.stroke() }
+  }
+  function size(){ const r=cv.getBoundingClientRect(); if(!r.width) return; W=r.width; H=r.height; const dpr=window.devicePixelRatio||1; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); ctx.setTransform(dpr,0,0,dpr,0,0); paint() }
+  const pos=e=>{ const r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top] };
+  cv.onpointerdown=e=>{ if(locked) return; e.preventDefault(); pid=e.pointerId; try{cv.setPointerCapture(pid)}catch(x){} drawing=true; pts=[pos(e)]; paint() };
+  cv.onpointermove=e=>{ if(!drawing||e.pointerId!==pid) return; const list=e.getCoalescedEvents?e.getCoalescedEvents():[e]; for(const c of (list.length?list:[e])) pts.push(pos(c)); paint() };
+  const up=e=>{
+    if(!drawing||e.pointerId!==pid) return; drawing=false;
+    const T=tgt(), sc = g.k==="line"?scoreLine(pts,T.a,T.b,W):scoreEll(pts,T);
+    const fb=$("fb");
+    if(sc==null){ if(fb) fb.innerHTML=g.k==="line"?"One long stroke works best.<small>Try that one again.</small>":"Go all the way around.<small>Try that one again.</small>"; pts=[]; paint(); return }
+    g.scores.push(sc); g.combo = sc>=80 ? g.combo+1 : 0; shown=sc; locked=true; paint();
+    if(fb) fb.innerHTML=`${sc} · ${word(sc)}<small>${g.k==="line"?"The red line is the straight path.":"The red ellipse is the target."}</small>`;
+    const cb=$("g-combo"); if(cb) cb.textContent=g.combo>=2?g.combo+" clean in a row":"";
+    gTimer=setTimeout(()=>{
+      if(game!==g||view!=="play") return;
+      g.round++;
+      if(g.round>=ROUNDS){ const avg=Math.round(g.scores.reduce((a,b)=>a+b,0)/g.scores.length); g.newBest = S.best[g.k]==null || avg>S.best[g.k]; if(g.newBest){ S.best[g.k]=avg; save() } g.over=true; render(); return }
+      g.t=newTarget(g.k); pts=[]; shown=null; locked=false; paint();
+      const rd=$("g-round"); if(rd) rd.textContent=`Round ${g.round+1} of ${ROUNDS}`;
+      if(fb) fb.textContent = g.k==="line"?"Next pair. Ghost it first if you like.":"Next one. Keep the loop moving.";
+    },1300);
+  };
+  cv.onpointerup=up; cv.onpointercancel=up;
+  if(typeof ResizeObserver==="function"){ ro=new ResizeObserver(()=>size()); ro.observe(cv) }
+  size();
+}
+
+/* ---------- actions ---------- */
+function startSession(li,mode){
+  sess={li,mode,phases:phasesFor(li,mode),pi:0,left:0,running:false,prompts:[],pk:0,unlocked:false,counted:false};
+  sess.left=sess.phases[0].s;
+  show("learn");
+}
+function tick(){
+  if(!sess||!sess.running) return;
+  const now=Date.now();
+  sess.left=Math.max(0,sess.endAt-now)/1000;
+  const ph=sess.phases[sess.pi], C=2*Math.PI*140;
+  const c=$("clock"), pr=$("prog");
+  if(c) c.textContent=fmt(sess.left);
+  if(pr) pr.setAttribute("stroke-dashoffset",C*(1-sess.left/ph.s));
+  if(sess.left<=0){ try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){} nextPhase() }
+}
+function run(){ sess.running=true; sess.endAt=Date.now()+sess.left*1000; clearInterval(timerId); timerId=setInterval(tick,250); }
+function pause(){ sess.running=false; clearInterval(timerId); }
+function nextPhase(){
+  pause();
+  if(sess.pi<sess.phases.length-1){ sess.pi++; sess.left=sess.phases[sess.pi].s; run(); render(); return }
+  finishDrill();
+}
+function finishDrill(){
+  pause();
+  record();
+  const l=L[sess.li];
+  sess.prompts=[...l.prompts, ...EXTRA.slice(0,2)];
+  sess.pk=Math.floor(Math.random()*l.prompts.length);
+  show("draw");
+}
+function record(){
+  if(sess.counted) return; sess.counted=true;
+  const k=today(), l=L[sess.li];
+  if(!S.log[k]){ S.log[k]={l:l.id,m:sess.mode}; S.days[l.id]=(S.days[l.id]||0)+1; }
+  if(sess.li===S.cur && (S.days[l.id]||0)>=NEED && S.cur<L.length-1 && !sess.unlocked){ S.cur++; sess.unlocked=true; }
+  save();
+}
+function bind(){
+  const on=(id,f)=>{const e=$(id); if(e) e.onclick=f};
+  on("b-full",()=>startSession(S.cur,"full"));
+  on("b-tired",()=>startSession(S.cur,"tired"));
+  on("b-fun",()=>startSession(S.cur,"fun"));
+  on("b-toplay",()=>{ sess=null; game=null; show("play") });
+  on("b-g-line",()=>startGame("line"));
+  on("b-g-ell",()=>startGame("ell"));
+  on("b-g-again",()=>startGame(game?game.k:"line"));
+  on("b-g-back",()=>{ game=null; render() });
+  on("b-g-stop",()=>{ game=null; render() });
+  on("b-again",()=>startSession(S.cur,"full"));
+  on("b-free",()=>{ const l=L[S.cur]; sess={li:S.cur,mode:"full",phases:[],pi:0,left:0,running:false,prompts:[...l.prompts,...EXTRA],pk:Math.floor(Math.random()*3),unlocked:false,counted:true}; show("draw") });
+  on("b-back",()=>{ sess=null; show("today") });
+  on("b-go",()=>{ run(); show("timer") });
+  on("b-replay",()=>{ const sv=document.querySelector("#view svg.draw"); if(!sv) return; const c=sv.cloneNode(true); sv.replaceWith(c); });
+  on("b-pause",()=>{ sess.running?pause():run(); render() });
+  on("b-finish",()=>{ if(sess.pi<sess.phases.length-1) nextPhase(); else finishDrill() });
+  on("b-shuffle",()=>{ sess.pk++; const p=$("prompt"); if(p) p.textContent=sess.prompts[sess.pk%sess.prompts.length] });
+  on("b-drew",()=>show("done"));
+  on("b-home",()=>{ sess=null; show("today") });
+  on("b-skip",()=>{ if(S.cur<L.length-1){ S.cur++; save(); sess.unlocked=true; } render() });
+  on("b-reset",()=>{ confirmReset=true; render() });
+  on("b-reset-no",()=>{ confirmReset=false; render() });
+  on("b-exp",async()=>{ mv="exp"; mv_msg=""; mv_val=exportCode(); render(); const t=$("mv-code"); if(t){ t.value=mv_val; try{ t.focus(); t.select() }catch(e){} }
+    try{ await navigator.clipboard.writeText(mv_val); mv_msg="copied"; const l=document.querySelector('label[for="mv-code"]'); if(l) l.textContent="Your code · copied" }catch(e){} });
+  on("b-imp",()=>{ mv="imp"; mv_msg=""; mv_val=""; render(); });
+  on("b-imp-go",()=>{ const t=$("mv-in"); mv_val=t?t.value:""; mv_msg=importCode(mv_val); render(); const t2=$("mv-in"); if(t2) t2.value=mv_msg.startsWith("Done")?"":mv_val; });
+  { const t=$("mv-code"); if(t&&mv==="exp") t.value=mv_val; const t2=$("mv-in"); if(t2&&mv==="imp"&&!t2.value) t2.value=mv_val; }
+  on("b-reset-yes",()=>{ S=blank(); confirmReset=false; save(); show("today") });
+  document.querySelectorAll("[data-li]").forEach(b=>b.onclick=()=>startSession(Number(b.dataset.li),"full"));
+}
+$("tab-today").onclick=()=>{ if(view==="timer") return; if(["learn","draw","done"].includes(view)) sess=null; confirmReset=false; show("today") };
+$("tab-path").onclick=()=>{ if(view==="timer") return; if(["learn","draw","done"].includes(view)) sess=null; show("path") };
+$("tab-play").onclick=()=>{ if(view==="timer") return; if(["learn","draw","done"].includes(view)) sess=null; game=null; show("play") };
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) tick() });
+
+/* survive a page refresh from a new version */
+const hot = window.claude?.hot;
+function boot(d){
+  if(d&&d.view&&d.sess&&["learn","draw","done","timer"].includes(d.view)){ sess=d.sess; if(sess.running){ sess.running=false } view=d.view }
+  else if(d&&(d.view==="play"||d.view==="path")) view=d.view;
+  render();
+}
+try{ hot?.snapshot?.(()=>({view,sess:sess?{...sess,running:false}:null})) }catch(e){}
+if(hot?.ready) hot.ready(boot); else boot(hot?.data??{});
+
+/* sync with the person's Claude account */
+(async()=>{
+  try{
+    if(!window.claude?.use) return;
+    const [d,u]=await Promise.all([window.claude.use("db"),window.claude.use("user")]);
+    if(!d||!u) return;
+    const id=await u.id(); if(!id) return;
+    db=d; docRef=db.doc("data/users/"+id+"/progress");
+    const snap=await Promise.race([docRef.get(),new Promise((_,r)=>setTimeout(()=>r(new Error("slow")),10000))]);
+    const fromCache=!!(snap&&snap.metadata&&snap.metadata.fromCache);
+    if(snap&&snap.exists){ const before=JSON.stringify(S); S=merge(S,snap.data()); saveLocal(); synced=true; if(JSON.stringify(S)!==before && view!=="timer" && !(view==="play"&&game)) render(); if(JSON.stringify(clean(snap.data()))!==JSON.stringify(S)) push(); }
+    else if(!fromCache){ synced=true; push(); }
+    const w=$("where"); if(w&&synced) w.textContent="Saved to your Claude account, so it follows you between devices, and also kept on this device.";
+  }catch(e){}
+})();
+}
+</script>
+<script>
+if("serviceWorker" in navigator){ addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}) }) }
+</script>
+</body>
+</html>
