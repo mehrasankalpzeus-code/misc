@@ -1,24 +1,24 @@
 # Duoscroll
 
-Doomscroll with your friends, in sync. Up to 12 people share one feed: when the driver swipes, pauses or skips, everyone's phone does the same thing at the same second. There's text chat, reactions, voice chat, like combos, a battle mode with a podium, and open parties anyone can join.
+Doomscroll with your friends, in sync. Up to 12 people share one feed: when the driver swipes, pauses or skips, everyone's phone does the same thing at the same second. There's text chat, reactions, voice chat, like combos, and open parties anyone can join.
 
 ## How it works
 
 - Open the page, type a name, tap **Start a room**, then tap **Invite** to send the link (or the 6-letter code).
 - The driver's phone sends the queue and its playback time every 1.5 s. The friend's phone follows and re-seeks if it drifts more than about 1.4 s.
 - The friend taps **Ask to drive**. The driver gets a toast with **Give control**. If the driver leaves, the person who has been in the room longest takes over.
-- **Add** takes a YouTube, TikTok or Instagram link and puts it up next for everyone. On Android you can also share a link straight into the installed app.
+- **Bring your own feed:** in Instagram, YouTube or TikTok, tap Share on a reel and pick Duoscroll (Android, installed app), or paste the link under **Add**. The driver's shares play right away; anyone else's go up next with "Shared by" their name. In open parties, strangers' links go to the host as suggestions.
 - Voice is peer to peer (WebRTC). Messages go through Supabase Realtime broadcast, so nothing is stored anywhere.
 
-## Modes (trophy button, host picks)
+## Vibes (sliders button)
 
-- **Free scroll:** anyone can ask to drive. Bringing a reel that others like earns points (10 per like, doubled on a combo).
-- **Party:** the host is the DJ. Their links (or links shared into the app from YouTube or TikTok) play right away for everyone. Other people's links go to the DJ as suggestions.
-- **Battle:** everyone drops their best reel (or taps Surprise me). All picks play without names, 30 s each, and people like the ones they love. Each like from someone else is 100 points, plus 50 if the whole group liked it. Results after each round, a podium at the end. 1, 3 or 5 rounds.
+Everyone picks a few vibes on the home screen: Funny, Cricket, Edits, Food, Animals, Satisfying. Between shares, the feed comes from the **driver's** vibes, so when control passes, the next reels switch to the new driver's taste. The chip at the top shows which vibes are playing. The picks live in `seed.js` (68 Shorts, many from India).
+
+Why not the driver's real Instagram or YouTube feed? No app can read someone's recommendation feed: Instagram, TikTok and YouTube don't share it, and phone browsers can't screen-share. The one way is a native Android app that screen-shares the driver's phone to the room.
 
 ## Likes and combos
 
-Double tap or tap the heart. When two people like the same reel it pops a Double combo, then Triple, Quad, Mega, and Squad combo when everyone liked it. Squad combos in a row build a streak.
+Double tap or tap the heart. Little avatars under the heart show who liked the reel. When two people like the same reel it pops a Double combo, then Triple, Quad, Mega, and Squad combo when everyone liked it. Squad combos in a row build a streak. There are no points or battles.
 
 ## Open parties
 
@@ -40,7 +40,7 @@ Limits: removal is enforced in the app, so a determined person could rejoin with
 | TikTok | yes | yes |
 | Instagram reels | yes | no, each person taps play (Instagram has no player controls for other sites) |
 
-The feed starts with 40 popular Shorts in `seed.js`.
+The feed between shares comes from the vibe picks in `seed.js`.
 
 ## Install on Android
 
@@ -51,10 +51,10 @@ Open the page in Chrome and tap **Install Duoscroll as an app** on the home scre
 ```
 npm install
 npm run dev     # http://localhost:8787/?relay=ws://localhost:8787/relay
-npm test        # two phones (27 checks), then four phones for groups, modes and safety (52 checks)
+npm test        # two phones (27 checks), then four phones for groups, vibes, sharing and safety (49 checks)
 ```
 
-URL options: `?relay=ws://…` uses the local relay instead of Supabase, `?local=1` syncs tabs in the same browser, `?fake=1` uses a stand-in player, `?fast=1` shortens battle timers (both for tests).
+URL options: `?relay=ws://…` uses the local relay instead of Supabase, `?local=1` syncs tabs in the same browser, and `?fake=1` uses a stand-in player (for tests).
 
 ## Config
 
@@ -63,5 +63,6 @@ URL options: `?relay=ws://…` uses the local relay instead of Supabase, `?local
 ## Open items
 
 - Voice on mobile data may need a TURN server (for example a free Metered or Cloudflare TURN account); add it to `turnServers`.
-- A YouTube Data API key would let the feed pull fresh Shorts instead of the fixed 40.
+- A YouTube Data API key would let a vibe pull fresh Shorts instead of the fixed list.
+- Showing the driver's real feed needs a native Android screen-share app (MediaProjection + WebRTC).
 - Not yet tested against the real YouTube, TikTok and Supabase servers, because the build machine couldn't reach them.

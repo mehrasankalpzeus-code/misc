@@ -1,13 +1,11 @@
 import { openTransport } from './transport.js';
 import { createStage, parseLink, poster, sourceLink, esc } from './players.js';
 import { createVoice } from './voice.js';
-import { SEED } from './seed.js';
+import { VIBES, pool } from './seed.js';
 
 const q = new URLSearchParams(location.search);
 const FAKE = q.get('fake') === '1';
-const FAST = q.get('fast') === '1';   // short game timers, for tests
 const MAX_PEOPLE = 12;
-const GAME = FAST ? { drop: 6000, reel: 2500, reveal: 2500 } : { drop: 60000, reel: 30000, reveal: 9000 };
 const LAT = 0.35;          // seconds added for network delay when following
 const DRIFT = 1.4;         // seek a follower when it is this far off
 const $ = (id) => document.getElementById(id);
@@ -22,9 +20,9 @@ const S = {
   room: '', epoch: 0, driver: '', queue: [], index: 0, playing: true, members: [], chat: [], unread: 0, sheet: '', blocked: false,
   voice: { on: false, muted: false, others: [] }, inVoice: new Set(),
   // Host-owned room settings, synced with { k:'meta' }. v only goes up; the newest wins.
-  meta: { v: 0, host: '', open: false, title: '', mode: 'free', voice: true, banned: [], battle: null },
+  meta: { v: 0, host: '', open: false, title: '', voice: true, banned: [] },
   likes: {},            // reel id -> [member ids]
-  names: {},            // member id -> last known name (scores outlive people leaving)
+  feedVibes: [],        // the driver's vibes, shown to everyone
   hushed: new Set(),    // people I muted for myself
   reports: {},          // host only: reported id -> Set(reporter ids)
   lastChatAt: 0,
@@ -37,7 +35,6 @@ const cur = () => S.queue[S.index];
 const send = (m) => T && T.send({ from: me.id, ...m });
 const isHost = () => S.meta.host === me.id;
 const banned = (id) => S.meta.banned.includes(id);
-const inBattle = () => S.meta.mode === 'battle' && S.meta.battle;
 const people = () => S.members.filter((m) => !banned(m.id));
 
 // ---------- feed helpers
@@ -46,8 +43,32 @@ function shuffled(list) {
   for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
+// The feed comes from the driver's vibes, so whoever drives sets the taste.
+const myVibes = () => { try { const v = JSON.parse(store.get('duo.vibes') || '[]'); return Array.isArray(v) ? v.filter((x) => VIBES.some((y) => y.id === x)) : []; } catch { return []; } };
+const vibeText = (v) => v && v.length ? VIBES.filter((x) => v.includes(x.id)).map((x) => x.label).join(' + ') : 'Mixed';
+function feedFor(vibes) {
+  // Skip reels already in the queue, so a small vibe doesn't repeat right away.
+  const seen = new Set(S.queue.slice(Math.max(0, S.index - 20)).map((x) => x.vid));
+  const list = pool(vibes);
+  const fresh = list.filter((x) => !seen.has(x.vid));
+  return shuffled(fresh.length >= 4 ? fresh : list);
+}
+function setVibes(v) {
+  store.set('duo.vibes', JSON.stringify(v));
+  if (!isDriver()) return;
+  // Swap the reels nobody shared that are still ahead, so the new vibe starts with the next swipe.
+  S.queue = S.queue.slice(0, S.index + 1).concat(S.queue.slice(S.index + 1).filter((x) => x.by));
+  S.queue.push(...feedFor(v));
+  S.feedVibes = v; sendState(); render();
+}
+// A new driver brings their own vibes: reels nobody shared get swapped for theirs.
+function bringMyVibes() {
+  if (!myVibes().length) return;
+  S.queue = S.queue.slice(0, S.index + 1).concat(S.queue.slice(S.index + 1).filter((x) => x.by));
+  topUp();
+}
 function topUp() {
-  if (S.queue.length - S.index < 5) S.queue.push(...shuffled(SEED));
+  if (S.queue.length - S.index < 5) S.queue.push(...feedFor(myVibes()));
   // Keep the synced queue small: drop reels far behind us.
   if (S.index > 40) { const cut = S.index - 30; S.queue.splice(0, cut); S.index -= cut; }
 }
@@ -55,7 +76,7 @@ function topUp() {
 // ---------- outgoing state (driver only)
 function snap() { const t = stage.time(); return { epoch: S.epoch, driver: S.driver, index: S.index, playing: S.playing, t: t == null ? 0 : t, vid: cur() && cur().vid, rid: cur() && cur().id }; }
 function likesForQueue() { const o = {}; for (const it of S.queue) if (S.likes[it.id] && S.likes[it.id].length) o[it.id] = S.likes[it.id]; return o; }
-function sendState() { if (isDriver()) send({ k: 'state', ...snap(), queue: S.queue, likes: likesForQueue() }); }
+function sendState() { if (isDriver()) { S.feedVibes = myVibes(); send({ k: 'state', ...snap(), queue: S.queue, likes: likesForQueue(), vibes: S.feedVibes }); } }
 function sendTick() { if (isDriver()) send({ k: 'tick', ...snap() }); }
 function startTicks() { clearInterval(tickTimer); tickTimer = setInterval(() => { if (isDriver()) sendTick(); }, 1500); }
 
@@ -70,6 +91,7 @@ function accepts(st) {
 function apply(st) {
   if (!accepts(st)) return;
   if (st.queue) S.queue = st.queue;
+  if (Array.isArray(st.vibes)) S.feedVibes = st.vibes.filter((x) => typeof x === 'string').slice(0, 6);
   if (st.likes) for (const [id, l] of Object.entries(st.likes)) S.likes[id] = l;
   if (!S.queue.length) return;
   const wasDriver = isDriver();
@@ -89,7 +111,7 @@ function apply(st) {
     const now = stage.time();
     if (stage.controllable && !stage.buffering && now != null && Date.now() - lastSeek > 3000 && Math.abs(now - want) > DRIFT) { lastSeek = Date.now(); stage.seek(want + 0.3); }
   }
-  if (!wasDriver && isDriver()) { toast('You\u2019re driving now'); S.epoch += 1; sendState(); }
+  if (!wasDriver && isDriver()) { toast('You\u2019re driving now. Your vibes play next'); S.epoch += 1; bringMyVibes(); sendState(); }
   if (st.epoch !== undefined && handoff && (st.driver !== me.id)) { clearInterval(handoff); handoff = null; }
   render();
 }
@@ -103,10 +125,7 @@ function go(delta) {
   S.index = next; S.playing = true;
   const grew = S.queue.length; topUp();
   slideTo(delta, () => stage.load(cur(), { t: 0, playing: true }));
-  // Reels from the feed are credited to whoever scrolled to them, for the score.
-  let credited = false;
-  if (!cur().by && !cur().dj && !cur().bt) { cur().dj = me.id; credited = true; }
-  S.queue.length !== grew || credited ? sendState() : send({ k: 'tick', ...snap(), t: 0 });
+  S.queue.length !== grew ? sendState() : send({ k: 'tick', ...snap(), t: 0 });
   render();
 }
 function togglePlay() {
@@ -118,7 +137,7 @@ function togglePlay() {
 function giveTo(id) {
   if (!isDriver() || id === me.id) return;
   S.driver = id; S.epoch += 1;
-  send({ k: 'state', ...snap(), queue: S.queue, likes: likesForQueue() });
+  send({ k: 'state', ...snap(), queue: S.queue, likes: likesForQueue(), vibes: S.feedVibes });
   // Keep resending until the new driver answers, so a lost message can't leave the room driverless.
   const ep = S.epoch; let n = 0; clearInterval(handoff);
   handoff = setInterval(() => { if (S.epoch !== ep || S.driver !== id || ++n > 8) return clearInterval(handoff); send({ k: 'state', ...snap(), queue: S.queue, likes: likesForQueue() }); }, 1000);
@@ -126,18 +145,19 @@ function giveTo(id) {
   closeSheet(); render();
 }
 function becomeDriver(seedIfEmpty) {
-  if (seedIfEmpty && !S.queue.length) { S.queue = shuffled(SEED); S.index = 0; }
+  if (seedIfEmpty && !S.queue.length) { S.queue = feedFor(myVibes()); S.index = 0; }
   S.driver = me.id; S.epoch += 1; gotState = true;
+  if (!seedIfEmpty) bringMyVibes();
   if (!stage.item && cur()) { slides(); stage.load(cur(), { t: 0, playing: S.playing }); }
   sendState(); render();
 }
 function addItem(item, from, now) {
   const it = { ...item, id: rid(), by: from };
   S.queue.splice(S.index + 1, 0, it);
-  // Party mode: the DJ's picks play right away.
+  // The driver's own shares play right away. A friend's share is up next.
   if (now) { go(1); toast((from === me.id ? 'You' : nameOf(from)) + ' put on a new reel'); return; }
   sendState();
-  toast((from === me.id ? 'You' : nameOf(from)) + ' added a reel. It\u2019s up next');
+  toast((from === me.id ? 'You' : nameOf(from)) + ' shared a reel. It\u2019s up next');
   render();
 }
 
@@ -157,12 +177,11 @@ function setMeta(patch) {
 }
 function afterMeta(was) {
   if (banned(me.id)) return kickedOut();
-  if (was.mode !== S.meta.mode) toast(S.meta.mode === 'party' ? 'Party mode: ' + nameOf(S.meta.host) + ' is the DJ' : S.meta.mode === 'battle' ? 'Battle mode is on' : 'Free scroll mode');
   if (was.host && was.host !== S.meta.host && S.meta.host === me.id) toast('You\u2019re the host now');
   if (S.meta.open && !S.meta.voice && voice && voice.on) { voice.leave(); toast('The host turned voice off'); }
   for (const id of S.meta.banned) voice && voice.hush(id, true);
   if (isHost()) advertise(true);
-  renderGame(); renderMembers(); render();
+  renderSettings(); renderMembers(); render();
 }
 function kickedOut() {
   store.set('duo.banned.' + S.room, '1');
@@ -178,12 +197,10 @@ function kickedOut() {
   watchLobby();
 }
 
-// ---------- likes, combos and the score
+// ---------- likes and combos
 const liked = (itemId, id = me.id) => (S.likes[itemId] || []).includes(id);
-const ownerOf = (it) => it && (it.bt ? (S.meta.battle && S.meta.battle.owners && S.meta.battle.owners[it.id]) : it.by || it.dj);
 function toggleLike(force) {
   const it = cur(); if (!it) return;
-  if (it.bt && ownerOf(it) === me.id) return toast('That one\u2019s your pick, so you can\u2019t vote for it');
   const on = force === undefined ? !liked(it.id) : force;
   if (on === liked(it.id)) { if (on) burst('\u2764\ufe0f'); return; }
   applyLike({ from: me.id, item: it.id, on });
@@ -200,13 +217,12 @@ function applyLike(m) {
   const it = S.queue.find((x) => x.id === m.item);
   if (it && l.size > before) {
     const room = people().length;
-    const owner = ownerOf(it);
-    const voters = people().filter((p) => p.id !== (it.bt ? owner : null)).length;
+    const voters = room;
     if (l.size >= 2) showCombo(l.size >= voters && voters >= 2 ? 'Squad combo' : COMBO[Math.min(l.size, 5)] + ' like', l.size, room);
     // The driver stamps the combo on the reel, so every phone scores it the same way.
     if (isDriver() && voters >= 2 && l.size >= voters && !it.combo) { it.combo = 1; sendState(); }
   }
-  renderLike(); renderScores();
+  renderLike();
 }
 function streak() {
   let n = 0;
@@ -219,89 +235,6 @@ function showCombo(text, n) {
   el.innerHTML = `<b>${esc(text)}</b><span>${n} likes${s >= 2 ? ' \u00b7 \ud83d\udd25 ' + s + ' in a row' : ''}</span>`;
   el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
 }
-// Free-scroll score: 10 points to whoever brought a reel for each like it gets from someone else,
-// doubled when the whole room liked it. Every like you give that someone else shares earns you 2.
-function freeScores() {
-  const pts = {};
-  for (const it of S.queue) {
-    if (it.bt) continue;
-    const l = S.likes[it.id] || []; if (!l.length) continue;
-    const owner = ownerOf(it);
-    const fromOthers = l.filter((id) => id !== owner).length;
-    if (owner && fromOthers) pts[owner] = (pts[owner] || 0) + fromOthers * 10 * (it.combo ? 2 : 1);
-    if (l.length >= 2) for (const id of l) pts[id] = (pts[id] || 0) + 2;
-  }
-  return pts;
-}
-
-// ---------- battle mode (run by the host's phone)
-function startBattle(rounds) {
-  if (!isHost()) return;
-  const players = people().map((m) => m.id);
-  if (players.length < 2) return toast('Battle needs at least 2 people. Invite someone first');
-  if (!isDriver()) { S.driver = me.id; S.epoch += 1; sendState(); }
-  setMeta({ mode: 'battle', battle: { round: 1, rounds, phase: 'drop', endsAt: Date.now() + GAME.drop, drops: {}, owners: {}, players, scores: {}, results: [], names: Object.fromEntries(players.map((id) => [id, nameOf(id)])) } });
-  closeSheet();
-}
-function dropPick(item) {
-  const b = inBattle(); if (!b || b.phase !== 'drop') return;
-  if (isHost()) takeDrop(me.id, item); else send({ k: 'drop', item });
-  S.myDrop = b.round; renderGame(); toast('Locked in. Waiting for the others');
-}
-function takeDrop(from, item) {
-  const b = inBattle(); if (!isHost() || !b || b.phase !== 'drop' || !b.players.includes(from)) return;
-  if (!item || !['yt', 'tt', 'ig', 'fake'].includes(item.src) || typeof item.vid !== 'string') return;
-  const drops = { ...b.drops, [from]: { src: item.src, vid: item.vid.slice(0, 64), url: typeof item.url === 'string' ? item.url.slice(0, 300) : undefined, title: typeof item.title === 'string' ? item.title.slice(0, 120) : undefined } };
-  setMeta({ battle: { ...b, drops } });
-}
-function randomPick() { const s = SEED[(Math.random() * SEED.length) | 0]; return { ...s }; }
-function battleLoop() {
-  const b = inBattle();
-  if (!b || !isHost()) return;
-  const now = Date.now();
-  const present = new Set(people().map((m) => m.id));
-  if (b.phase === 'drop') {
-    const waiting = b.players.filter((id) => present.has(id) && !b.drops[id]);
-    if (waiting.length && now < b.endsAt) return;
-    // Everyone left without a pick gets a surprise reel from the feed.
-    const drops = { ...b.drops };
-    b.players.filter((id) => present.has(id) && !drops[id]).forEach((id) => (drops[id] = randomPick()));
-    const owners = { ...b.owners };
-    const items = shuffled(Object.entries(drops).map(([id, it]) => ({ ...it, owner: id }))).map((it) => { owners[it.id] = it.owner; const { owner, by, dj, ...rest } = it; return { ...rest, bt: b.round }; });
-    if (!isDriver()) { S.driver = me.id; S.epoch += 1; }
-    S.queue.splice(S.index + 1, 0, ...items);
-    setMeta({ battle: { ...b, drops, owners, roundItems: items.map((x) => ({ id: x.id, title: x.title || '', src: x.src })), phase: 'watch', endsAt: 0 } });
-    go(1);
-  } else if (b.phase === 'watch') {
-    const it = cur();
-    if (it && it.bt === b.round) {
-      // Each pick gets a fair window, then the feed moves on by itself.
-      if (S.reelId !== it.id) { S.reelId = it.id; S.reelAt = now; }
-      if (now - S.reelAt > GAME.reel && !sliding) go(1);
-      return;
-    }
-    if (S.queue.slice(0, S.index).some((x) => x.bt === b.round)) finishRound(b);
-  } else if (b.phase === 'reveal' && now > b.endsAt) {
-    if (b.round >= b.rounds) setMeta({ battle: { ...b, phase: 'podium', endsAt: 0 } });
-    else setMeta({ battle: { ...b, round: b.round + 1, phase: 'drop', endsAt: now + GAME.drop, drops: {}, roundItems: [] } });
-  }
-}
-// Round score: 100 points per like on your pick from someone else, plus 50 when every other player liked it.
-function finishRound(b) {
-  const scores = { ...b.scores };
-  const rows = (b.roundItems || []).map((it) => {
-      const owner = b.owners[it.id];
-      const likers = (S.likes[it.id] || []).filter((id) => id !== owner);
-      const others = b.players.filter((id) => id !== owner).length;
-      const pts = likers.length * 100 + (others && likers.length >= others ? 50 : 0);
-      scores[owner] = (scores[owner] || 0) + pts;
-      return { owner, pts, likes: likers.length, title: it.title, src: it.src };
-    }).sort((x, y) => y.pts - x.pts);
-  const results = [...b.results, { round: b.round, rows }];
-  setMeta({ battle: { ...b, scores, results, phase: 'reveal', endsAt: Date.now() + GAME.reveal } });
-}
-function endBattle() { if (isHost()) setMeta({ mode: S.meta.open ? 'party' : 'free', battle: null }); }
-
 // ---------- safety for open parties
 function moderate(action, id) {
   if (id === me.id) return;
@@ -336,7 +269,7 @@ function cleanChat(text) {
 let lobby = null, lobbyHost = null, advAt = 0, advTimer = null;
 function lobbyEntry() {
   const it = cur();
-  return { id: 'room-' + S.room, room: S.room, title: S.meta.title || nameOf(S.meta.host) + '\u2019s party', host: nameOf(S.meta.host), count: people().length, max: MAX_PEOPLE, mode: S.meta.mode, now: it ? (it.title || SRC[it.src] + ' reel').slice(0, 80) : '', joinedAt: me.joinedAt };
+  return { id: 'room-' + S.room, room: S.room, title: S.meta.title || nameOf(S.meta.host) + '\u2019s party', host: nameOf(S.meta.host), count: people().length, max: MAX_PEOPLE, now: it ? (it.title || SRC[it.src] + ' reel').slice(0, 80) : '', joinedAt: me.joinedAt };
 }
 async function advertise(force) {
   if (!S.meta.open || !isHost() || !T) { if (lobbyHost) { try { lobbyHost.close(); } catch {} lobbyHost = null; } return; }
@@ -352,7 +285,7 @@ async function watchLobby() {
   lobby.onPresence((list) => {
     const rooms = list.filter((x) => x && x.room && typeof x.room === 'string').sort((a, b) => b.count - a.count).slice(0, 20);
     $('lobby').hidden = !rooms.length;
-    $('lobbyList').innerHTML = rooms.map((r) => `<li><div><b>${esc(String(r.title || 'Open party').slice(0, 40))}</b><span>${esc(String(r.mode === 'battle' ? 'Battle' : r.mode === 'party' ? 'Party' : 'Free scroll'))} \u00b7 ${Math.min(+r.count || 0, 99)} of ${+r.max || MAX_PEOPLE}${r.now ? ' \u00b7 ' + esc(String(r.now).slice(0, 40)) : ''}</span></div><button class="ghost" data-room="${esc(String(r.room).replace(/[^A-Z0-9]/g, ''))}" ${+r.count >= (+r.max || MAX_PEOPLE) ? 'disabled' : ''}>${+r.count >= (+r.max || MAX_PEOPLE) ? 'Full' : 'Join'}</button></li>`).join('');
+    $('lobbyList').innerHTML = rooms.map((r) => `<li><div><b>${esc(String(r.title || 'Open party').slice(0, 40))}</b><span>${Math.min(+r.count || 0, 99)} of ${+r.max || MAX_PEOPLE}${r.now ? ' \u00b7 ' + esc(String(r.now).slice(0, 40)) : ''}</span></div><button class="ghost" data-room="${esc(String(r.room).replace(/[^A-Z0-9]/g, ''))}" ${+r.count >= (+r.max || MAX_PEOPLE) ? 'disabled' : ''}>${+r.count >= (+r.max || MAX_PEOPLE) ? 'Full' : 'Join'}</button></li>`).join('');
   });
 }
 
@@ -374,7 +307,6 @@ function onMsg(m) {
     case 'chat': pushChat(m); break;
     case 'react': burst(m.e); break;
     case 'like': if (m.from) applyLike(m); break;
-    case 'drop': takeDrop(m.from, m.item); break;
     case 'report': takeReport(m.about, m.from); break;
     case 'rtc': case 'voice':
       if (m.k === 'voice') { m.on ? S.inVoice.add(m.from) : S.inVoice.delete(m.from); renderMembers(); }
@@ -385,8 +317,8 @@ function onMsg(m) {
 function onAddRequest(item, from) {
   if (!item || !['yt', 'tt', 'ig', 'fake'].includes(item.src) || typeof item.vid !== 'string') return;
   item = { src: item.src, vid: item.vid.slice(0, 64), url: typeof item.url === 'string' ? item.url.slice(0, 300) : undefined };
-  // In party mode the host is the DJ, and in open parties strangers suggest instead of adding.
-  if ((S.meta.mode === 'party' || S.meta.open) && from !== S.meta.host) {
+  // In open parties strangers suggest to the host instead of adding.
+  if (S.meta.open && from !== S.meta.host) {
     if (isHost()) suggestToast(item, from);
     else send({ k: 'suggest', item, from });
     return;
@@ -396,14 +328,13 @@ function onAddRequest(item, from) {
 
 function suggestToast(item, from) {
   if (!item || !['yt', 'tt', 'ig', 'fake'].includes(item.src)) return;
-  toast(nameOf(from) + ' suggests a reel', [['Play it', () => (isDriver() ? addItem(item, from, S.meta.mode === 'party') : send({ k: 'add', item }))]]);
+  toast(nameOf(from) + ' suggests a reel', [['Play it', () => (isDriver() ? addItem(item, from, true) : send({ k: 'add', item }))]]);
 }
 
 function onPresence(list) {
   const prevMembers = S.members;
   const before = new Set(prevMembers.map((m) => m.id));
   S.members = list.filter((m) => m && m.id && !m.viewer).slice().sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
-  for (const m of S.members) S.names[m.id] = m.name;
   const ids = S.members.map((m) => m.id);
   // A full room: the newest arrival steps back out.
   if (S.members.length > MAX_PEOPLE && S.members[S.members.length - 1].id === me.id && S.members.findIndex((m) => m.id === me.id) >= MAX_PEOPLE) {
@@ -425,7 +356,7 @@ function onPresence(list) {
   if (isHost() && S.meta.open) advertise();
   if (isDriver() && S.members.some((m) => !before.has(m.id) && m.id !== me.id)) sendState();
   if (isHost() && S.members.some((m) => !before.has(m.id) && m.id !== me.id)) send({ k: 'meta', meta: S.meta });
-  renderMembers(); renderScores(); render();
+  renderMembers(); render();
 }
 
 // ---------- chat + reactions
@@ -459,7 +390,7 @@ const ICON = {
   play: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>', pause: '<path d="M8 5v14M16 5v14"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   heartFill: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="currentColor"/>',
-  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>', send: '<path d="M4 12l16-8-6 16-3-7z"/>', sound: '<path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',
+  send: '<path d="M4 12l16-8-6 16-3-7z"/>', sound: '<path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',
 };
 const ic = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 const SRC = { yt: 'YouTube', tt: 'TikTok', ig: 'Instagram', fake: 'Test' };
@@ -471,10 +402,9 @@ function render() {
   const drv = isDriver();
   document.body.classList.toggle('driving', drv);
   $('driverChip').innerHTML = `${ic('wheel')}<span>${drv ? 'You\u2019re driving' : esc(nameOf(S.driver)) + ' is driving'}</span>`;
-  const locked = (S.meta.mode === 'party' || inBattle()) && !isHost();
-  $('askBtn').hidden = drv || !S.driver || locked;
+  $('askBtn').hidden = drv || !S.driver;
   $('askBtn').textContent = isHost() ? 'Take control' : 'Ask to drive';
-  $('modeChip').textContent = inBattle() ? 'Battle \u00b7 round ' + S.meta.battle.round + ' of ' + S.meta.battle.rounds : S.meta.mode === 'party' ? (isHost() ? 'Party \u00b7 you\u2019re the DJ' : 'Party \u00b7 ' + nameOf(S.meta.host) + ' is the DJ') : 'Free scroll';
+  $('modeChip').textContent = vibeText(drv ? myVibes() : S.feedVibes);
   $('modeChip').classList.toggle('open', !!S.meta.open);
   $('openTag').hidden = !S.meta.open;
   const voiceOff = S.meta.open && !S.meta.voice;
@@ -483,7 +413,7 @@ function render() {
   $('navBtns').hidden = !drv;
   if (it) {
     $('title').textContent = it.title || (SRC[it.src] + ' reel');
-    const who = it.bt ? '<span class="mystery">Mystery pick</span>' : it.by ? '<span>added by ' + esc(it.by === me.id ? 'you' : nameOf(it.by)) + '</span>' : '';
+    const who = it.by ? '<span class="by">Shared by ' + esc(it.by === me.id ? 'you' : nameOf(it.by)) + '</span>' : '';
     $('meta').innerHTML = `<span class="src src-${it.src}">${SRC[it.src]}</span>${it.author ? '<span>' + esc(it.author) + '</span>' : ''}${who}`;
     $('igNote').hidden = it.src !== 'ig';
     document.body.classList.toggle('ig', it.src === 'ig');
@@ -507,7 +437,7 @@ function render() {
 function renderMembers() {
   const ms = S.members;
   $('avatars').innerHTML = ms.slice(0, 5).map((m) => `<span class="av${m.id === S.driver ? ' drv' : ''}${S.inVoice.has(m.id) || (m.id === me.id && S.voice.on) ? ' vc' : ''}" style="--h:${hue(m.id)}" title="${esc(m.name)}">${esc((m.name || '?').slice(0, 1).toUpperCase())}</span>`).join('') + (ms.length > 5 ? `<span class="av more">+${ms.length - 5}</span>` : '');
-  const canPass = isDriver() && (!S.meta.open && S.meta.mode !== 'party' || isHost()) && !inBattle();
+  const canPass = isDriver() && (!S.meta.open || isHost());
   $('memberList').innerHTML = people().map((m) => {
     const tags = (m.id === S.meta.host ? '<span class="tag host">Host</span>' : '') + (m.id === S.driver ? '<span class="tag">Driving</span>' : '');
     const acts = m.id === me.id ? '' : [
@@ -528,65 +458,34 @@ function renderLike() {
   const mine = liked(it.id);
   $('likeBtn').classList.toggle('on', mine);
   $('likeBtn').innerHTML = `${ic(mine ? 'heartFill' : 'heart')}<small>${n || 'Like'}</small>`;
+  // Show whose hearts are on this reel.
+  const who = (S.likes[it.id] || []).filter((id) => !banned(id));
+  $('likers').innerHTML = who.slice(0, 6).map((id) => `<span class="av" style="--h:${hue(id)}" title="${esc(id === me.id ? 'You' : nameOf(id))}">${esc(((id === me.id ? me.name : nameOf(id)) || '?').slice(0, 1).toUpperCase())}</span>`).join('');
+  $('likers').hidden = !who.length;
 }
 
-function scoreRows() {
-  const b = inBattle();
-  const pts = b ? b.scores : freeScores();
-  const ids = new Set([...people().map((m) => m.id), ...Object.keys(pts)]);
-  return [...ids].map((id) => ({ id, name: (b && b.names[id]) || S.names[id] || nameOf(id), pts: pts[id] || 0 })).sort((x, y) => y.pts - x.pts);
-}
-function renderScores() {
-  if (!$('scoreList')) return;
-  const rows = scoreRows();
-  $('scoreTitle').textContent = inBattle() ? 'Battle scores' : 'Vibe scores';
-  $('scoreList').innerHTML = rows.map((r, i) => `<li class="${r.id === me.id ? 'mine' : ''}"><span class="rk">${i + 1}</span><span class="av" style="--h:${hue(r.id)}">${esc((r.name || '?').slice(0, 1).toUpperCase())}</span><span class="nm">${esc(r.name)}${r.id === me.id ? ' (you)' : ''}</span><b>${r.pts}</b></li>`).join('');
-}
-
-// Battle screens: pick, watch, reveal, podium.
-let tickUI = null;
-function renderGame() {
-  const b = inBattle();
-  document.querySelectorAll('[data-mode]').forEach((x) => x.classList.toggle('on', x.dataset.mode === S.meta.mode));
+function renderSettings() {
+  if (!$('sheet-room')) return;
   $('hostOnly').hidden = !isHost();
   $('guestNote').hidden = isHost();
-  $('guestNote').textContent = nameOf(S.meta.host) + ' is the host and picks the mode.';
+  $('guestNote').textContent = nameOf(S.meta.host) + ' is the host and sets these.';
   $('openToggle').checked = !!S.meta.open; $('voiceToggle').checked = !!S.meta.voice;
   $('voiceRow').hidden = !S.meta.open;
-  $('endBattle').hidden = !(b && isHost());
-  const box = $('battle');
-  const typed = $('dropInput') ? $('dropInput').value : '';
-  if (!b || b.phase === 'watch') { box.hidden = true; box.className = ''; renderScores(); return; }
-  box.hidden = false; box.className = 'phase-' + b.phase;
-  const player = b.players.includes(me.id);
-  const dropped = Object.keys(b.drops || {});
-  if (b.phase === 'drop') {
-    const mine = !!(b.drops && b.drops[me.id]);
-    box.innerHTML = `<div class="bcard"><p class="kick">Round ${b.round} of ${b.rounds}</p><h3>Drop your best reel</h3><p class="sub">Everyone watches every pick without names. Likes from the others score points. Get the whole squad to like it for a bonus.</p>
-      ${player && !mine ? `<form id="dropForm" class="send-row"><input id="dropInput" placeholder="Paste a Short, TikTok or reel link" inputmode="url" autocomplete="off"><button aria-label="Lock in">${ic('send')}</button></form><p id="dropErr" class="err"></p><button id="dropRandom" class="ghost wide">Surprise me</button>` : player ? '<p class="locked">You\u2019re locked in</p>' : '<p class="locked">You\u2019re watching this battle. You can still like picks.</p>'}
-      <div class="who">${b.players.map((id) => `<span class="av${dropped.includes(id) ? ' done' : ''}" style="--h:${hue(id)}" title="${esc(b.names[id] || '')}">${esc((b.names[id] || '?').slice(0, 1).toUpperCase())}</span>`).join('')}</div>
-      <p class="timer" id="battleTimer"></p></div>`;
-    const f = $('dropForm');
-    if (f) {
-      $('dropInput').value = typed;
-      f.onsubmit = (e) => { e.preventDefault(); const it = parseLink($('dropInput').value); if (!it) { $('dropErr').textContent = 'That link doesn\u2019t look like a Short, TikTok or reel.'; return; } dropPick(it); };
-      $('dropRandom').onclick = () => dropPick(randomPick());
-    }
-  } else if (b.phase === 'reveal') {
-    const last = b.results[b.results.length - 1] || { rows: [] };
-    box.innerHTML = `<div class="bcard"><p class="kick">Round ${b.round} results</p><h3>${last.rows[0] && last.rows[0].pts ? esc(b.names[last.rows[0].owner] || 'Someone') + ' takes it' : 'Nobody scored'}</h3>
-      <ol class="reveal">${last.rows.map((r) => `<li><span class="av" style="--h:${hue(r.owner)}">${esc((b.names[r.owner] || '?').slice(0, 1).toUpperCase())}</span><span class="nm">${esc(b.names[r.owner] || 'Someone')}<small>${esc(r.title || SRC[r.src] + ' reel')}</small></span><b>+${r.pts}</b></li>`).join('')}</ol>
-      <p class="timer" id="battleTimer"></p></div>`;
-  } else if (b.phase === 'podium') {
-    const rows = b.players.map((id) => ({ id, name: b.names[id], pts: b.scores[id] || 0 })).sort((x, y) => y.pts - x.pts);
-    const p = [rows[1], rows[0], rows[2]];
-    box.innerHTML = `<div class="bcard podium-card"><div class="confetti" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--i:${i};--x:${(i * 37) % 100}%;--h:${(i * 47) % 360}"></i>`).join('')}</div><p class="kick">Final</p><h3>${esc(rows[0].name)} wins</h3>
-      <div class="podium">${p.map((r, i) => r ? `<div class="step s${[2, 1, 3][i]}"><span class="av" style="--h:${hue(r.id)}">${esc((r.name || '?').slice(0, 1).toUpperCase())}</span><b>${esc(r.name)}</b><small>${r.pts}</small><div class="block">${[2, 1, 3][i]}</div></div>` : '<div class="step empty"></div>').join('')}</div>
-      ${isHost() ? '<div class="row2"><button id="againBtn" class="primary">Play again</button><button id="backFree" class="ghost">Back to scrolling</button></div>' : '<p class="sub">The host can start another round.</p>'}</div>`;
-    if (isHost()) { $('againBtn').onclick = () => startBattle(b.rounds); $('backFree').onclick = endBattle; }
-  }
-  clearInterval(tickUI);
-  tickUI = setInterval(() => { const el = $('battleTimer'); const bb = inBattle(); if (!el || !bb || !bb.endsAt) return; el.textContent = Math.max(0, Math.ceil((bb.endsAt - Date.now()) / 1000)) + 's'; }, 250);
+  renderVibes($('roomVibes'));
+  $('vibeNote').textContent = isDriver() ? 'You\u2019re driving, so your vibes pick what plays next.' : 'These are saved for when you drive. ' + nameOf(S.driver) + '\u2019s vibes are playing now.';
+}
+function renderVibes(box) {
+  if (!box) return;
+  const v = myVibes();
+  box.innerHTML = VIBES.map((x) => `<button type="button" data-vibe="${x.id}" aria-pressed="${v.includes(x.id)}">${esc(x.label)}</button>`).join('');
+}
+function vibeClick(e) {
+  const b = e.target.closest('[data-vibe]'); if (!b) return;
+  const v = myVibes(); const id = b.dataset.vibe;
+  const next = v.includes(id) ? v.filter((x) => x !== id) : [...v, id];
+  if (T) setVibes(next); else store.set('duo.vibes', JSON.stringify(next));
+  document.querySelectorAll('[data-vibe="' + id + '"]').forEach((x) => x.setAttribute('aria-pressed', String(next.includes(id))));
+  if (T) { renderSettings(); render(); }
 }
 
 function renderChat() {
@@ -727,16 +626,16 @@ async function enter(code, creating, open) {
   stage = createStage($('stage'), { fake: FAKE, onState: onStage });
   voice = createVoice({ send, me, onChange: (v) => { S.voice = v; renderMembers(); render(); } });
   T.onMessage(onMsg); T.onPresence(onPresence);
-  window.__duo = { S, me, stage, get T() { return T; }, go, togglePlay, giveTo, sendChat, voice, isDriver, isHost, toggleLike, setMeta, startBattle, moderate, freeScores, scoreRows };
+  window.__duo = { S, me, stage, get T() { return T; }, go, togglePlay, giveTo, sendChat, voice, isDriver, isHost, toggleLike, setMeta, moderate, setVibes, myVibes };
   if (lobby) { try { lobby.close(); } catch {} lobby = null; }
-  setInterval(battleLoop, 500);
   bindGestures(); startTicks(); loop();
-  if (creating) { becomeDriver(true); setMeta({ host: me.id, open: !!open, mode: open ? 'party' : 'free', voice: !open, title: open ? me.name + '\u2019s party' : '' }); }
+  if (creating) { becomeDriver(true); setMeta({ host: me.id, open: !!open, voice: !open, title: open ? me.name + '\u2019s party' : '' }); }
   else {
     send({ k: 'hello', from: me.id });
     setTimeout(() => { if (!gotState) { if (S.members.filter((m) => m.id !== me.id).length === 0) becomeDriver(true); else send({ k: 'hello', from: me.id }); } }, 3000);
     setTimeout(() => { if (!gotState) becomeDriver(true); }, 7000);
   }
+  if (!store.get('duo.hintSeen')) $('hint').hidden = false;
   const pending = store.get('duo.pending');
   if (pending) { store.set('duo.pending', ''); $('linkInput').value = pending; openSheet('add'); }
   render(); renderMembers();
@@ -746,7 +645,6 @@ function onStage(ev) {
   if (ev.blocked) { S.blocked = true; render(); }
   if (ev.error) toast(ev.error);
   if (ev.skip && isDriver()) { setTimeout(() => go(1), 1200); return; }
-  if (ev.ended && inBattle() && isDriver() && cur() && cur().bt) { go(1); return; }
   if (ev.ended) { stage.seek(0); stage.play(); if (isDriver()) sendTick(); return; }
   if (document.hidden) return;
   if (isDriver() && 'playing' in ev && ev.playing !== S.playing && !sliding) { S.playing = ev.playing; sendTick(); render(); }
@@ -757,10 +655,9 @@ function submitLink() {
   const item = parseLink(raw);
   if (!item) { $('linkErr').textContent = 'That link doesn\u2019t look like a YouTube Short, TikTok or Instagram reel.'; return; }
   $('linkErr').textContent = ''; $('linkInput').value = '';
-  const dj = S.meta.mode === 'party' && isHost();
-  if (isDriver()) addItem(item, me.id, dj);
-  else if ((S.meta.mode === 'party' || S.meta.open) && !isHost()) { send({ k: 'suggest', item }); toast('Sent to ' + nameOf(S.meta.host) + ' as a suggestion'); }
-  else { send({ k: 'add', item }); toast('Sent. It plays after this one'); }
+  if (isDriver()) addItem(item, me.id, true);
+  else if (S.meta.open && !isHost()) { send({ k: 'suggest', item }); toast('Sent to ' + nameOf(S.meta.host) + ' as a suggestion'); }
+  else { send({ k: 'add', item }); toast('Shared. It plays after this one'); }
   closeSheet();
 }
 
@@ -785,17 +682,13 @@ function init() {
   $('lobbyList').onclick = (e) => { const b = e.target.closest('[data-room]'); if (!b || b.disabled) return; $('codeInput').value = b.dataset.room; $('joinBtn').click(); };
   watchLobby();
   $('likeBtn').onclick = () => toggleLike();
-  $('gameBtn').onclick = () => { renderScores(); renderGame(); openSheet('game'); };
-  document.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => {
-    if (!isHost()) return toast(nameOf(S.meta.host) + ' is the host and picks the mode');
-    const m = b.dataset.mode;
-    if (m === 'battle') return startBattle(+$('roundsPick').value || 3);
-    if (m === 'party' && !isDriver()) { S.driver = me.id; S.epoch += 1; sendState(); }
-    setMeta({ mode: m, battle: null }); closeSheet();
-  }));
+  $('hintClose').onclick = () => { $('hint').hidden = true; store.set('duo.hintSeen', '1'); };
+  $('roomBtn').onclick = () => { renderSettings(); openSheet('room'); };
+  $('modeChip').onclick = () => { renderSettings(); openSheet('room'); };
+  renderVibes($('homeVibes'));
+  $('homeVibes').onclick = vibeClick; $('roomVibes').onclick = vibeClick;
   $('openToggle').onchange = (e) => { if (isHost()) setMeta({ open: e.target.checked, voice: e.target.checked ? false : true, title: S.meta.title || me.name + '\u2019s party' }); };
   $('voiceToggle').onchange = (e) => { if (isHost()) setMeta({ voice: e.target.checked }); };
-  $('endBattle').onclick = () => { endBattle(); closeSheet(); };
   $('joinBtn').onclick = () => { const c = $('codeInput').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length < 4) { $('homeErr').textContent = 'Room codes are 6 letters, like K7QX2M.'; return; } store.set('duo.lastRoom', c); enter(c, false); };
   $('homeForm').onsubmit = (e) => { e.preventDefault(); ($('home').classList.contains('joining') ? $('joinBtn') : $('goBtn')).click(); };
   $('switchNew').onclick = () => { $('home').classList.remove('joining'); history.replaceState(null, '', location.pathname); };
