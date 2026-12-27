@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>check</title>
+<pre id="out">running</pre><div id="box" style="position:absolute;left:-3000px"></div>
+<script type="module">
+import { SEED } from '../duoscroll/seed.js?v=check';
+const out = document.getElementById('out'); const res = {};
+const tag = document.createElement('script'); tag.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
+window.onYouTubeIframeAPIReady = async () => {
+  const ids = SEED.map((x) => x.vid);
+  for (let i = 0; i < ids.length; i += 12) {
+    await Promise.all(ids.slice(i, i + 12).map((vid) => new Promise((done) => {
+      const d = document.createElement('div'); document.getElementById('box').appendChild(d);
+      const t = setTimeout(() => { res[vid] = res[vid] || 'timeout'; done(); }, 9000);
+      new YT.Player(d, { width: 200, height: 300, videoId: vid, playerVars: { mute: 1, autoplay: 1, playsinline: 1 },
+        events: { onReady: (e) => e.target.playVideo(), onStateChange: (e) => { if (e.data === 1 || e.data === 3) { res[vid] = 'ok'; clearTimeout(t); done(); } },
+          onError: (e) => { res[vid] = 'ERR' + e.data; clearTimeout(t); done(); } } });
+    })));
+    out.textContent = 'progress ' + Object.keys(res).length;
+  }
+  const bad = SEED.filter((x) => res[x.vid] !== 'ok').map((x) => x.vid + ' ' + x.tag + ' ' + res[x.vid]);
+  out.textContent = 'DONE ok=' + (SEED.length - bad.length) + ' bad=' + bad.length + '\n' + bad.join('\n');
+};
+</script>
