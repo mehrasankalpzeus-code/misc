@@ -1,7 +1,7 @@
-import { openTransport } from './transport.js';
-import { createStage, parseLink, poster, sourceLink, esc } from './players.js';
-import { createVoice } from './voice.js';
-import { VIBES, pool } from './seed.js';
+import { openTransport } from './transport.js?v=3';
+import { createStage, parseLink, poster, sourceLink, esc } from './players.js?v=3';
+import { createVoice } from './voice.js?v=3';
+import { VIBES, pool } from './seed.js?v=3';
 
 const q = new URLSearchParams(location.search);
 const FAKE = q.get('fake') === '1';
