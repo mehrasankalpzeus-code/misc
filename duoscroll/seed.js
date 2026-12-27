@@ -1,5 +1,33 @@
-// 40 YouTube Shorts checked as embeddable (oEmbed) on 2026-12-24.
+// YouTube Shorts by vibe. The first 40 were checked as embeddable (oEmbed) on 2026-12-24; the funny, cricket and edits picks were added on 2026-12-27.
 export const SEED = [
+{"src": "yt", "vid": "jh9HxkcqIM0", "title": "Ranking the funniest Indian moments", "tag": "funny"},
+{"src": "yt", "vid": "9z2nqLEgCLM", "title": "POV: when your accent slips out", "tag": "funny"},
+{"src": "yt", "vid": "iuef391OhRU", "title": "South Indian", "tag": "funny"},
+{"src": "yt", "vid": "rqpEFkEfso8", "title": "Ranking the best Indian funny moments, part 2", "tag": "funny"},
+{"src": "yt", "vid": "x18RDjXgnhc", "title": "Try not to laugh: funniest Indian memes", "tag": "funny"},
+{"src": "yt", "vid": "04l4Bo3bSOU", "title": "Here’s your Ambani wedding invitation", "tag": "funny"},
+{"src": "yt", "vid": "5kwWG8LNYM0", "title": "Yeah aaj nahi bachegi", "tag": "funny"},
+{"src": "yt", "vid": "hRsmXyjdpFk", "title": "Indian parents and PS5", "tag": "funny"},
+{"src": "yt", "vid": "kHFh89-KkkQ", "title": "Ranking the best funny moments", "tag": "funny"},
+{"src": "yt", "vid": "Q0FlneCs_B0", "title": "Funniest viral Indian food fails", "tag": "funny"},
+{"src": "yt", "vid": "yZMAMdmVfx8", "title": "Funniest Indian memes ever", "tag": "funny"},
+{"src": "yt", "vid": "DEdHAWH33nk", "title": "Wait for the end", "tag": "funny"},
+{"src": "yt", "vid": "TiUmBY582w8", "title": "Every Indian “Shorts girl”", "tag": "funny"},
+{"src": "yt", "vid": "y4JlAngTYE0", "title": "Aunties at weddings", "tag": "funny"},
+{"src": "yt", "vid": "pRCd1TrZpWY", "title": "Indian street food, but make it chaos", "tag": "funny"},
+{"src": "yt", "vid": "lYAaDtrE2zU", "title": "Virat Kohli shocks Pakistan fans", "tag": "cricket"},
+{"src": "yt", "vid": "5VUdfeffc10", "title": "India vs Japan, absolute cinema", "tag": "cricket"},
+{"src": "yt", "vid": "tkNtqiHPN2I", "title": "India destroy Afghanistan in the T20", "tag": "cricket"},
+{"src": "yt", "vid": "JyZF0oGnjWw", "title": "7 world records from Indian cricket", "tag": "cricket"},
+{"src": "yt", "vid": "lTInPdrZZjk", "title": "India takes down Pakistan U19", "tag": "cricket"},
+{"src": "yt", "vid": "Z5EoNJl0O_Q", "title": "Unexpected Patrick Jane edits", "tag": "edits"},
+{"src": "yt", "vid": "H0sTnrn1svU", "title": "That was unexpected (BMW phonk)", "tag": "edits"},
+{"src": "yt", "vid": "IF9mRz53mjw", "title": "Ronaldo scoring a good goal", "tag": "edits"},
+{"src": "yt", "vid": "-aK6fIHCfd8", "title": "Lifting debris, Thunderbolts edit", "tag": "edits"},
+{"src": "yt", "vid": "lF18B1yEBfo", "title": "99% of boys (BMW edit)", "tag": "edits"},
+{"src": "yt", "vid": "fj38Jk-6r8U", "title": "Ego meets ego", "tag": "edits"},
+{"src": "yt", "vid": "DmaE2uhlQ2Y", "title": "Patrick Jane IRL", "tag": "edits"},
+{"src": "yt", "vid": "grFvwrYHfZY", "title": "These three players, Squid Game phonk edit", "tag": "edits"},
 {
 "src": "yt",
 "vid": "JfbnpYLe3Ms",
@@ -281,3 +309,18 @@ export const SEED = [
 "tag": "challenge"
 }
 ];
+
+// Vibes people can pick. Each maps to tags above.
+export const VIBES = [
+  { id: 'funny', label: 'Funny', tags: ['funny', 'comedy'] },
+  { id: 'cricket', label: 'Cricket', tags: ['cricket', 'sports'] },
+  { id: 'edits', label: 'Edits', tags: ['edits', 'music'] },
+  { id: 'food', label: 'Food', tags: ['food'] },
+  { id: 'animals', label: 'Animals', tags: ['animals'] },
+  { id: 'wow', label: 'Satisfying', tags: ['satisfying', 'tech', 'challenge'] },
+];
+export function pool(vibes) {
+  const tags = new Set(VIBES.filter((v) => vibes.includes(v.id)).flatMap((v) => v.tags));
+  const list = SEED.filter((x) => tags.has(x.tag));
+  return list.length ? list : SEED;
+}

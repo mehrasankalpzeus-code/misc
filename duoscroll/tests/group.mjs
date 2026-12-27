@@ -1,5 +1,5 @@
-// Group test: four separate phones through the dev relay, with ?fake=1 players and ?fast=1 game timers.
-// Covers groups, likes and combos, scores, party mode, battle mode, open parties and safety tools.
+// Group test: four separate phones through the dev relay, with ?fake=1 players.
+// Covers groups, likes and combos, vibes, sharing reels, host handover, open parties and safety tools.
 // Run: npm run test:group   (screenshots go to tests/shots/)
 import { chromium } from 'playwright';
 import sparticuz from '@sparticuz/chromium';
@@ -12,7 +12,7 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PORT = process.env.PORT || 8791;
 const BASE = `http://localhost:${PORT}/`;
 const RELAY = `ws://localhost:${PORT}/relay`;
-const Q = `fake=1&fast=1&relay=${RELAY}`;
+const Q = `fake=1&relay=${RELAY}`;
 const shots = path.join(root, 'tests', 'shots');
 mkdirSync(shots, { recursive: true });
 
@@ -39,17 +39,19 @@ const ev = (p, fn, arg) => p.evaluate(fn, arg);
 const S = (p, f) => p.evaluate(`(${f})(window.__duo)`);
 const rid = (p) => S(p, (d) => d.stage.item && d.stage.item.id);
 
-async function host(p, name, open) {
+async function host(p, name, open, vibes = []) {
   await p.goto(`${BASE}?${Q}`);
   await p.fill('#nameInput', name);
+  for (const v of vibes) await p.click(`#homeVibes [data-vibe="${v}"]`);
   if (open) await p.click('[data-kind="open"]');
   await p.click('#goBtn');
   await p.waitForSelector('body.in-room');
   return new URL(p.url()).searchParams.get('room');
 }
-async function join(p, name, code) {
+async function join(p, name, code, vibes = []) {
   await p.goto(`${BASE}?room=${code}&${Q}`);
   await p.fill('#nameInput', name);
+  for (const v of vibes) await p.click(`#homeVibes [data-vibe="${v}"]`);
   await p.click('#joinBtnAlias');
   await p.waitForSelector('body.in-room');
 }
@@ -57,8 +59,8 @@ async function join(p, name, code) {
 try {
   // ---------- a group of four friends
   const [A, B, C, D] = await Promise.all(['A', 'B', 'C', 'D'].map(newPhone));
-  const code = await host(A, 'Sankalp');
-  for (const [p, n] of [[B, 'Riya'], [C, 'Kabir'], [D, 'Meera']]) await join(p, n, code);
+  const code = await host(A, 'Sankalp', false, ['cricket']);
+  for (const [p, n, v] of [[B, 'Riya', ['food']], [C, 'Kabir', []], [D, 'Meera', []]]) await join(p, n, code, v);
   ok(await until(async () => (await S(D, (d) => d.S.members.length)) === 4 && (await S(A, (d) => d.S.members.length)) === 4), 'four people in one room');
   ok(await until(async () => { const r = await rid(A); return r && (await rid(B)) === r && (await rid(C)) === r && (await rid(D)) === r; }), 'all four on the same reel');
   await A.keyboard.press('ArrowDown');
@@ -78,55 +80,45 @@ try {
   ok(await until(() => S(A, (d) => !!d.S.queue[d.S.index].combo)), 'all four likes stamp a squad combo');
   ok(await until(async () => (await A.textContent('#combo')).toLowerCase().includes('squad')), 'squad combo banner');
   ok(await until(() => S(D, (d) => !!d.S.queue[d.S.index].combo)), 'combo reaches everyone through the driver');
-  const pts = await S(D, (d) => d.freeScores());
-  const aId = await S(A, (d) => d.me.id);
-  ok(pts[aId] === 60 + 2, `driver gets 3 likes x 10 x 2 for the combo, plus 2 (got ${pts[aId]})`);
-  ok((await S(B, (d) => d.freeScores()))[aId] === pts[aId], 'every phone computes the same score');
+  ok(await until(async () => (await A.$$('#likers .av')).length === 4), 'everyone sees whose hearts are on the reel');
   await A.screenshot({ path: path.join(shots, 'group-combo.png') });
   ok(reel === await rid(D), 'likes did not move anyone off the reel');
+  ok(await A.isHidden('#battle') && !(await S(A, (d) => 'freeScores' in d)), 'no scoring or battle mode left');
 
-  // ---------- party mode: the host is the DJ
-  await A.click('#gameBtn');
-  await A.click('[data-mode="party"]');
-  ok(await until(async () => (await B.textContent('#modeChip')).includes('DJ')), 'party mode shows who the DJ is');
-  ok(await B.isHidden('#askBtn'), 'guests cannot ask to drive in party mode');
-  await A.click('#addBtn'); await A.fill('#linkInput', 'https://www.tiktok.com/@a/video/7300000000000000001'); await A.press('#linkInput', 'Enter');
-  ok(await until(async () => (await S(C, (d) => d.stage.item && d.stage.item.vid)) === '7300000000000000001'), 'DJ link plays right away for everyone');
-  await B.click('#addBtn'); await B.fill('#linkInput', 'https://youtube.com/shorts/aaaaaaaaaaa'); await B.press('#linkInput', 'Enter');
-  ok(await until(async () => (await A.textContent('#toasts')).includes('suggests')), 'a guest link goes to the DJ as a suggestion');
+  // ---------- vibes: the driver's taste picks the feed
+  const tags = (p) => S(p, (d) => d.S.queue.slice(d.S.index + 1).filter((x) => !x.by).map((x) => x.tag));
+  const cricket = ['cricket', 'sports'], food = ['food'];
+  ok((await tags(A)).length > 0 && (await tags(A)).every((t) => cricket.includes(t)), 'host picked Cricket on the home screen, so the feed is cricket');
+  ok(await until(async () => (await B.textContent('#modeChip')).includes('Cricket')), 'everyone sees the vibe that is playing');
+  await A.evaluate(() => window.__duo.giveTo(window.__duo.S.members[1].id));
+  ok(await until(() => S(B, (d) => d.isDriver())), 'host passes control to Riya');
+  ok(await until(async () => { const t = await tags(B); return t.length > 0 && t.every((x) => food.includes(x)); }), 'Riya drives, so her Food vibe takes over the next reels');
+  ok(await until(async () => (await D.textContent('#modeChip')).includes('Food')), 'the vibe chip follows the new driver');
+  await B.click('#roomBtn');
+  await B.click('#roomVibes [data-vibe="funny"]');
+  ok(await until(async () => { const t = await tags(B); return t.some((x) => x === 'funny' || x === 'comedy'); }), 'the driver can add a vibe in the room');
+  ok(await until(async () => (await C.textContent('#modeChip')).includes('Funny')), 'a vibe change reaches everyone');
+  await B.screenshot({ path: path.join(shots, 'vibes-sheet.png') });
+  await B.click('#sheet-room [data-close]');
 
-  // ---------- battle mode
-  await A.click('#gameBtn');
-  await A.selectOption('#roundsPick', '1');
-  await A.click('[data-mode="battle"]');
-  ok(await until(() => B.isVisible('#dropForm')), 'battle asks everyone to drop a reel');
-  await B.screenshot({ path: path.join(shots, 'battle-drop.png') });
-  await B.fill('#dropInput', 'https://youtube.com/shorts/bbbbbbbbbbb'); await B.press('#dropInput', 'Enter');
-  await C.click('#dropRandom');
-  await D.fill('#dropInput', 'https://www.tiktok.com/@x/video/7300000000000000002'); await D.press('#dropInput', 'Enter');
-  ok(await until(() => B.isVisible('.locked')), 'a drop locks in');
-  // Host has not dropped: the timer gives them a surprise pick.
-  ok(await until(() => S(A, (d) => d.S.meta.battle && d.S.meta.battle.phase === 'watch'), 9000), 'all picks play once the timer ends');
-  ok(await until(async () => (await B.textContent('#meta')).includes('Mystery'), 3000), 'picks play without names');
-  // Everyone but the owner likes Riya's pick when it comes up.
-  const bId = await S(B, (d) => d.me.id);
-  const seen = new Set();
-  const ok2 = await until(async () => {
-    const st = await S(A, (d) => ({ ph: d.S.meta.battle && d.S.meta.battle.phase, id: d.stage.item && d.stage.item.id, owner: d.S.meta.battle && d.S.meta.battle.owners[d.stage.item && d.stage.item.id] }));
-    if (st.ph !== 'watch') return st.ph === 'reveal' || st.ph === 'podium';
-    if (st.owner === bId && !seen.has(st.id)) { seen.add(st.id); for (const p of [A, C, D]) await p.evaluate(() => window.__duo.toggleLike(true)); }
-    return false;
-  }, 25000);
-  ok(ok2 && seen.size === 1, 'watch phase walks through every pick');
-  ok(await until(() => B.isVisible('.reveal')), 'round results show');
-  ok(await until(async () => (await B.textContent('.bcard h3')).includes('Riya')), 'Riya takes the round');
-  ok(await until(() => C.isVisible('.podium'), 8000), 'podium shows at the end');
-  const sc = await S(C, (d) => d.S.meta.battle.scores);
-  ok(sc[bId] === 350, `Riya scores 3 likes x 100 + 50 full-squad bonus (got ${sc[bId]})`);
-  await C.screenshot({ path: path.join(shots, 'battle-podium.png') });
-  ok(await A.isVisible('#againBtn') && !(await B.isVisible('#againBtn')), 'only the host can start another battle');
-  await A.click('#backFree');
-  ok(await until(() => B.isHidden('#battle')), 'host can go back to scrolling');
+  // ---------- sharing reels from your own apps
+  await B.click('#addBtn'); await B.fill('#linkInput', 'https://www.tiktok.com/@a/video/7300000000000000001'); await B.press('#linkInput', 'Enter');
+  ok(await until(async () => (await S(C, (d) => d.stage.item && d.stage.item.vid)) === '7300000000000000001'), 'the driver\'s share plays right away for everyone');
+  await C.click('#addBtn'); await C.fill('#linkInput', 'https://youtube.com/shorts/aaaaaaaaaaa'); await C.press('#linkInput', 'Enter');
+  ok(await until(() => S(B, (d) => d.S.queue[d.S.index + 1] && d.S.queue[d.S.index + 1].vid === 'aaaaaaaaaaa')), 'a friend\'s share is up next');
+  await until(() => B.evaluate(() => !document.getElementById('stage').classList.contains('moving')));
+  await B.evaluate(() => window.__duo.go(1));
+  ok(await until(async () => (await D.textContent('#meta')).includes('Shared by Kabir')), 'everyone sees who shared it');
+  await D.screenshot({ path: path.join(shots, 'shared-by.png') });
+  // A share from another app lands through Android's share sheet as ?sharedtext=
+  const E = await newPhone('E');
+  await E.goto(`${BASE}?${Q}&sharedtext=${encodeURIComponent('Look at this https://youtube.com/shorts/ccccccccccc')}`);
+  await E.fill('#nameInput', 'Meera2'); await E.fill('#codeInput', code); await E.click('#joinBtn');
+  await E.waitForSelector('body.in-room');
+  ok(await until(() => E.isVisible('#sheet-add')) && (await E.inputValue('#linkInput')).includes('ccccccccccc'), 'a reel shared from another app opens ready to send');
+  await E.press('#linkInput', 'Enter');
+  ok(await until(() => S(B, (d) => d.S.queue.some((x) => x.vid === 'ccccccccccc'))), 'and it joins the room\'s queue');
+  await E.close();
 
   // ---------- the host leaves: someone else takes over
   const bOrC = await S(B, (d) => d.S.members.map((m) => m.id));
@@ -139,7 +131,7 @@ try {
   const [H, V, X, Y] = await Promise.all(['H', 'V', 'X', 'Y'].map(newPhone));
   await V.goto(`${BASE}?${Q}`);
   const party = await host(H, 'Sankalp', true);
-  ok(await S(H, (d) => d.S.meta.open && d.S.meta.mode === 'party' && !d.S.meta.voice), 'open party starts in party mode with voice off');
+  ok(await S(H, (d) => d.S.meta.open && !d.S.meta.voice), 'open party starts with voice off');
   ok(await until(() => V.isVisible(`[data-room="${party}"]`), 8000), 'open party shows on the home screen');
   await V.screenshot({ path: path.join(shots, 'lobby.png') });
   await V.fill('#nameInput', 'Stranger');
@@ -163,7 +155,6 @@ try {
   await X.evaluate((id) => window.__duo.moderate('mute', id), vId);
   await sleep(2100);
   await V.evaluate(() => window.__duo.sendChat('hello?'));
-  await sleep(800);
   ok(!(await X.evaluate(() => window.__duo.S.chat.some((m) => m.text === 'hello?'))), 'muted person\u2019s chat is hidden for me');
   ok(await H.evaluate(() => window.__duo.S.chat.some((m) => m.text === 'hello?')), 'others still see it');
   await X.evaluate((id) => window.__duo.moderate('report', id), vId);
@@ -173,7 +164,6 @@ try {
   ok((await V.textContent('#homeErr')).includes('removed'), 'removed person is told why');
   await V.click('#joinBtnAlias').catch(() => {});
   await V.goto(`${BASE}?room=${party}&${Q}`); await V.click('#joinBtnAlias');
-  await sleep(800);
   ok(!(await V.evaluate(() => document.body.classList.contains('in-room'))), 'removed person cannot rejoin from the same phone');
   ok(await until(async () => (await S(H, (d) => d.S.members.length)) === 3), 'room is back to three');
 

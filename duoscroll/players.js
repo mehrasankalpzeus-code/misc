@@ -11,7 +11,9 @@
 // onState({ playing, ended, blocked, error }) fires on changes coming from the player itself.
 
 export function parseLink(raw) {
-  const s = (raw || '').trim();
+  // Apps often share "Check this out https://..." so pull the first link out of the text.
+  const found = String(raw || '').match(/https?:\/\/[^\s"'<>]+/);
+  const s = (found ? found[0] : String(raw || '')).trim();
   let u;
   try { u = new URL(s.startsWith('http') ? s : 'https://' + s); } catch { return null; }
   const host = u.hostname.replace(/^www\.|^m\./, '');
