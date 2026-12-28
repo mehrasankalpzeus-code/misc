@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 
@@ -55,6 +55,10 @@
   <div id="frame">
     <div id="track"></div>
     <div id="stage"></div>
+    <div id="liveLayer" hidden>
+      <video id="liveVideo" playsinline autoplay muted></video>
+      <div id="liveWait" class="live-wait"><span class="pulse"></span><b id="liveWaitT">Joining…</b></div>
+    </div>
     <div id="touch" aria-label="Video. Tap to play or pause, double tap to send a heart, swipe to scroll"></div>
     <div id="bursts" aria-hidden="true"></div>
 
@@ -67,6 +71,8 @@
       <button id="modeChip" class="chip mode" aria-label="Vibes playing now"></button>
       <span id="openTag" class="chip open-tag" hidden>Open</span>
       <button id="soundChip" class="chip hot" hidden>Tap for sound</button>
+      <span id="liveChip" class="chip live-chip" hidden></span>
+      <button id="liveSound" class="chip hot" hidden>Tap for sound</button>
     </div>
 
     <div id="floats" aria-live="polite"></div>
@@ -89,6 +95,7 @@
         <button id="micBtn" class="rbtn" aria-label="Voice chat"></button><small id="micLabel" class="lbl">Voice</small>
         <button id="leaveVoice" class="leave" hidden aria-label="Leave voice"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
+      <button id="goLiveBtn" class="rbtn golive" aria-label="Share your phone screen with the room"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M2.5 8.5a9 9 0 0 0 0 7M21.5 8.5a9 9 0 0 1 0 7"/></svg><small>Go live</small></button>
       <button id="addBtn" class="rbtn" aria-label="Share a reel into the room"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><small>Add</small></button>
       <button id="shareBtn" class="rbtn" aria-label="Invite a friend"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/></svg><small>Invite</small></button>
     </nav>
@@ -109,6 +116,13 @@
       <div class="progress"><div id="bar"></div></div>
     </footer>
 
+    <div id="liveMine" class="live-mine" hidden>
+      <div class="lm-top"><span class="pulse"></span><b>You’re live</b></div>
+      <p id="liveMineN"></p>
+      <div class="lm-row"><button id="openIg" class="primary">Open Instagram</button><button id="talkLive" class="ghost">Talk</button><button id="stopLive" class="ghost">Stop</button></div>
+      <p class="sub small">Scroll like normal. Friends see your screen, and their reactions pop up on the Duoscroll bubble over Instagram.</p>
+    </div>
+
     <div id="toasts" aria-live="polite"></div>
 
     <div id="scrim" hidden></div>
@@ -127,6 +141,15 @@
       <form id="linkForm" class="send-row"><input id="linkInput" placeholder="https://youtube.com/shorts/…" inputmode="url" autocomplete="off"><button aria-label="Add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></form>
       <p id="linkErr" class="err"></p>
       <p class="sub small">Faster on Android: install Duoscroll, then in Instagram, YouTube or TikTok tap Share on any reel and pick Duoscroll.</p>
+    </div>
+
+    <div class="sheet" id="sheet-live" hidden role="dialog" aria-label="Go live">
+      <div class="grab"></div>
+      <div class="sheet-head"><h3>Scroll your own feed</h3><button data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <p class="sub">Open your own Instagram, your algorithm, and the whole room watches it live. They react and talk, and you see it on a bubble over Instagram.</p>
+      <ol class="steps"><li>Get the Duoscroll app (Android)</li><li>Open this room in it and tap <b>Go live</b></li><li>Pick <b>Instagram</b> when your phone asks what to share</li></ol>
+      <div class="sheet-actions"><a id="apkLink" class="primary btn-a" href="./duoscroll-live.apk" download>Get the Android app</a><a id="appLink" class="ghost btn-a" href="#">Open in app</a></div>
+      <p class="sub small">Watching works on any phone or laptop. Going live needs Android for now.</p>
     </div>
 
     <div class="sheet" id="sheet-people" hidden role="dialog" aria-label="People">
@@ -153,6 +176,6 @@
 </section>
 
 <script src="vendor/supabase.js"></script>
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

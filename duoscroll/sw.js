@@ -1,5 +1,5 @@
 // Duoscroll service worker: lets Android install it as a real app and opens the shell offline.
-const CACHE = 'duoscroll-v3';
+const CACHE = 'duoscroll-v4';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'players.js', 'transport.js', 'voice.js', 'seed.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

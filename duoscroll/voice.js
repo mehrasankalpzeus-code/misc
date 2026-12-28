@@ -56,6 +56,7 @@ export function createVoice({ send, me, onChange = () => {} }) {
   return {
     get on() { return !!stream; },
     get muted() { return muted; },
+    get track() { return stream ? stream.getAudioTracks()[0] || null : null; },
     state,
     async join() {
       if (stream) return;
