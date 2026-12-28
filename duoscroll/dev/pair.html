@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>pair test</title>
+<style>body{margin:0;display:flex;background:#111}iframe{border:0;width:50vw;height:100vh}</style>
+<script>
+const q=new URLSearchParams(location.search), room=q.get('room')||'LIVE'+Math.floor(Math.random()*90+10);
+document.title='pair '+room;
+addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('a').src='fake-live.html?room='+room+'&id=fakestreamer&name=Kabir';
+  document.getElementById('b').src='../?room='+room+'&name=Viewer';
+});
+</script>
+<iframe id="a" allow="autoplay"></iframe><iframe id="b" allow="autoplay; microphone"></iframe>
