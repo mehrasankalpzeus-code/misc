@@ -73,7 +73,8 @@ async function offerTo(id) {
   const pc = new RTCPeerConnection({ iceServers: ice });
   peers.set(id, pc);
   screen.getTracks().forEach((t) => pc.addTrack(t, screen));
-  pc.onicecandidate = (e) => e.candidate && sendMsg({ k: 'scr', from: myId, to: id, cand: e.candidate.toJSON() });
+  pc.onicecandidate = (e) => { if (e.candidate) { log('cand', (e.candidate.candidate.split(' ')[7] || '?'), e.candidate.protocol); sendMsg({ k: 'scr', from: myId, to: id, cand: e.candidate.toJSON() }); } else log('cands done'); };
+  pc.oniceconnectionstatechange = () => log('ice', pc.iceConnectionState);
   pc.ontrack = (e) => { if (e.track.kind === 'audio') { F.gotMic++; log('viewer audio track from', id); } };
   pc.onconnectionstatechange = () => { log('peer', id, pc.connectionState); if (['failed', 'closed'].includes(pc.connectionState)) peers.delete(id); count(); };
   const o = await pc.createOffer();
