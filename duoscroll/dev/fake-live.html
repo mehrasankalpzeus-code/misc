@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duoscroll fake streamer (dev)</title>
+<style>body{background:#111;color:#eee;font:14px system-ui;margin:16px}canvas{width:180px;border-radius:12px}pre{white-space:pre-wrap;font-size:12px}</style>
+</head><body>
+<p>Dev tool. Acts exactly like the Android app's streamer so the viewer side can be tested without a phone.</p>
+<canvas id="c" width="360" height="640"></canvas>
+<p id="st">starting</p>
+<pre id="log"></pre>
+<script type="module">
+// Mirrors android/app/src/main/java/app/duoscroll/live/*: same signalling socket (raw Phoenix v1),
+// same messages, the streamer makes the offer. ?relay=ws://... uses the dev relay instead.
+import { CONFIG } from '../config.js';
+const q = new URLSearchParams(location.search);
+const room = q.get('room'), myId = q.get('id') || 'fake-' + Math.random().toString(36).slice(2, 7), myName = q.get('name') || 'Streamer';
+const logEl = document.getElementById('log');
+const F = window.__fake = { log: [], viewers: 0, joined: false, gotMic: 0, reacts: [], chats: [], asks: [] };
+const log = (...a) => { const s = a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); F.log.push(s); logEl.textContent = F.log.slice(-40).join('\n'); };
+
+// ---- signalling
+let sendMsg;
+function phoenix(onMsg) {
+  const url = CONFIG.supabaseUrl.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(CONFIG.supabaseKey) + '&vsn=1.0.0';
+  const topic = 'realtime:duoscroll-' + room;
+  let ws, ref = 0, joinRef = '', joined = false, hb;
+  const next = () => String(++ref);
+  function connect() {
+    ws = new WebSocket(url);
+    ws.onopen = () => {
+      joinRef = next();
+      ws.send(JSON.stringify({ topic, event: 'phx_join', ref: joinRef, join_ref: joinRef, payload: { config: { broadcast: { ack: false, self: false }, presence: { key: '', enabled: false }, postgres_changes: [], private: false } } }));
+      hb = setInterval(() => ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: next() })), 25000);
+    };
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.event === 'phx_reply' && m.ref === joinRef) { joined = m.payload && m.payload.status === 'ok'; F.joined = joined; log('join', m.payload && m.payload.status, JSON.stringify(m.payload && m.payload.response || {}).slice(0, 200)); }
+      else if (m.event === 'broadcast' && m.payload && m.payload.event === 'm') onMsg(m.payload.payload);
+      else if (m.event === 'phx_error' || m.event === 'phx_close' || m.event === 'system') log('evt', m.event, JSON.stringify(m.payload).slice(0, 200));
+    };
+    ws.onclose = () => { joined = false; F.joined = false; clearInterval(hb); log('closed, reconnecting'); setTimeout(connect, 2000); };
+  }
+  connect();
+  return (data) => { if (joined) ws.send(JSON.stringify({ topic, event: 'broadcast', ref: next(), join_ref: joinRef, payload: { type: 'broadcast', event: 'm', payload: data } })); };
+}
+async function relay(onMsg) {
+  const { openTransport } = await import('../transport.js');
+  const t = await openTransport({ room, listen: true });
+  t.onMessage(onMsg); F.joined = true;
+  return (d) => t.send(d);
+}
+
+// ---- the "screen": a scrolling feed drawn on a canvas, plus a tone for sound
+const c = document.getElementById('c'), g = c.getContext('2d');
+let y = 0;
+(function draw() {
+  y = (y + 3) % 640;
+  for (let i = -1; i < 3; i++) { g.fillStyle = `hsl(${(i * 70 + Math.floor((Date.now() / 4000)) * 40) % 360} 70% 45%)`; g.fillRect(0, i * 640 + y, 360, 640); }
+  g.fillStyle = '#fff'; g.font = 'bold 40px system-ui'; g.fillText('REEL ' + Math.floor(Date.now() / 4000) % 100, 40, 320);
+  requestAnimationFrame(draw);
+})();
+const video = c.captureStream(30).getVideoTracks()[0];
+const ac = new AudioContext(); const osc = ac.createOscillator(); osc.frequency.value = 440; const dst = ac.createMediaStreamDestination(); osc.connect(dst); osc.start();
+const audio = dst.stream.getAudioTracks()[0];
+const screen = new MediaStream([video, audio]);
+
+// ---- peers
+const ice = [{ urls: ['stun:stun.l.google.com:19302'] }];
+const peers = new Map();
+function count() { F.viewers = [...peers.values()].filter((p) => p.connectionState === 'connected').length; return F.viewers; }
+async function offerTo(id) {
+  if (peers.has(id)) { peers.get(id).close(); peers.delete(id); }
+  if (peers.size >= 8) return sendMsg({ k: 'scr', from: myId, to: id, full: 1 });
+  const pc = new RTCPeerConnection({ iceServers: ice });
+  peers.set(id, pc);
+  screen.getTracks().forEach((t) => pc.addTrack(t, screen));
+  pc.onicecandidate = (e) => { if (e.candidate) { log('cand', (e.candidate.candidate.split(' ')[7] || '?'), e.candidate.protocol); sendMsg({ k: 'scr', from: myId, to: id, cand: e.candidate.toJSON() }); } else log('cands done'); };
+  pc.oniceconnectionstatechange = () => log('ice', pc.iceConnectionState);
+  pc.ontrack = (e) => { if (e.track.kind === 'audio') { F.gotMic++; log('viewer audio track from', id); } };
+  pc.onconnectionstatechange = () => { log('peer', id, pc.connectionState); if (['failed', 'closed'].includes(pc.connectionState)) peers.delete(id); count(); };
+  const o = await pc.createOffer();
+  await pc.setLocalDescription(o);
+  sendMsg({ k: 'scr', from: myId, to: id, desc: { type: 'offer', sdp: pc.localDescription.sdp } });
+}
+async function onMsg(m) {
+  if (!m || !m.k) return;
+  if (m.k === 'react') { F.reacts.push(m.e); log('react', m.e); }
+  if (m.k === 'chat') { F.chats.push(m.text); log('chat', m.name, m.text); }
+  if (m.k === 'remote' && m.ask && m.to === myId) { F.asks.push({ id: m.from, name: m.name }); log('remote ask', m.name); }
+  if (m.k !== 'scr' || m.to !== myId) return;
+  const pc = peers.get(m.from);
+  if (m.hi) { log('hi from', m.from); return offerTo(m.from); }
+  if (m.bye && pc) { pc.close(); peers.delete(m.from); count(); return; }
+  if (m.desc && pc) await pc.setRemoteDescription(m.desc);
+  if (m.cand && pc) { try { await pc.addIceCandidate(m.cand); } catch (e) { log('cand err', e.message); } }
+}
+sendMsg = q.get('relay') ? await relay(onMsg) : phoenix(onMsg);
+F.stop = () => { sendMsg({ k: 'live', from: myId, on: false }); clearInterval(F.timer); peers.forEach((p) => p.close()); peers.clear(); };
+F.timer = setInterval(() => { sendMsg({ k: 'live', from: myId, on: true, name: myName, n: count() }); document.getElementById('st').textContent = `room ${room} joined=${F.joined} viewers=${F.viewers}`; }, 3000);
+// Like the bubble's Pass button: hand the remote over, then stop.
+F.pass = (to) => { sendMsg({ k: 'remote', pass: 1, from: myId, to }); setTimeout(F.stop, 300); };
+log('ready', myId, room);
+</script>
+</body></html>

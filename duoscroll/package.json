@@ -1,0 +1,16 @@
+{
+  "name": "duoscroll",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server/relay.mjs",
+    "test": "node tests/e2e.mjs && node tests/group.mjs && node tests/live.mjs",
+    "test:live": "node tests/live.mjs",
+    "test:group": "node tests/group.mjs"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "158.0.1",
+    "playwright": "1.66.1",
+    "ws": "8.23.4"
+  }
+}
