@@ -37,6 +37,17 @@ class Bubble(private val ctx: Context) {
     private val fx = FrameLayout(ctx)
     private val chats = LinearLayout(ctx)
     private val fxW = 240; private val fxH = 320
+    private val askCard = LinearLayout(ctx)
+    private val askText = TextView(ctx)
+    private var askId = ""
+    private var askShown = false
+    private val askLp = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT,
+    ).apply { gravity = Gravity.TOP or Gravity.START }
+    private val hideAsk = Runnable { dropAsk() }
 
     private val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
     private val pillLp = WindowManager.LayoutParams(
@@ -107,9 +118,51 @@ class Bubble(private val ctx: Context) {
         LiveBus.listen(onState)
         LiveBus.onReact { e -> pop(e) }
         LiveBus.onChat { n, t -> say(n, t) }
+        buildAsk()
+        LiveBus.onAsk { id, name -> showAsk(id, name) }
+    }
+
+    // "Riya wants the remote  [Pass] [Not now]" under the pill.
+    private fun buildAsk() {
+        askCard.orientation = LinearLayout.VERTICAL
+        askCard.setPadding(dp(14), dp(12), dp(12), dp(12))
+        askCard.background = round(Color.argb(240, 26, 22, 16), 18, Color.argb(120, 255, 200, 97))
+        askCard.elevation = dp(8).toFloat()
+        askText.setTextColor(ink); askText.textSize = 14f; askText.typeface = Typeface.DEFAULT_BOLD
+        askCard.addView(askText)
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val pass = TextView(ctx).apply {
+            text = "Pass the remote"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#1A1206")); background = round(gold, 99); setPadding(dp(14), dp(7), dp(14), dp(7))
+            setOnClickListener { val id = askId; dropAsk(); if (id.isNotEmpty()) LiveService.pass(ctx, id) }
+        }
+        val no = TextView(ctx).apply {
+            text = "Not now"; textSize = 13f; gravity = Gravity.CENTER
+            setTextColor(ink); background = round(Color.argb(40, 255, 255, 255), 99); setPadding(dp(14), dp(7), dp(14), dp(7))
+            setOnClickListener { val id = askId; dropAsk(); if (id.isNotEmpty()) LiveService.decline(ctx, id) }
+        }
+        row.addView(pass, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+        row.addView(no, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10); marginStart = dp(8) })
+        askCard.addView(row)
+    }
+
+    private fun showAsk(id: String, name: String) {
+        askId = id
+        askText.text = (if (name.isBlank()) "A friend" else name) + " wants the remote"
+        askLp.x = pillLp.x; askLp.y = pillLp.y + dp(52)
+        if (!askShown) { wm.addView(askCard, askLp); askShown = true } else wm.updateViewLayout(askCard, askLp)
+        askCard.alpha = 0f; askCard.animate().alpha(1f).setDuration(200).start()
+        pill.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        askCard.removeCallbacks(hideAsk); askCard.postDelayed(hideAsk, 30000)
+    }
+
+    private fun dropAsk() {
+        askCard.removeCallbacks(hideAsk)
+        if (askShown) { try { wm.removeView(askCard) } catch (_: Exception) {}; askShown = false }
     }
 
     private fun placeFx() {
+        if (askShown) { askLp.x = pillLp.x; askLp.y = pillLp.y + dp(52); wm.updateViewLayout(askCard, askLp) }
         fxLp.x = pillLp.x
         fxLp.y = pillLp.y - dp(fxH) - dp(4)
         if (fx.isAttachedToWindow) wm.updateViewLayout(fx, fxLp)
@@ -143,6 +196,7 @@ class Bubble(private val ctx: Context) {
     fun hide() {
         LiveBus.unlisten(onState)
         LiveBus.clearFeeds()
+        dropAsk()
         try { wm.removeView(pill) } catch (_: Exception) {}
         try { wm.removeView(fx) } catch (_: Exception) {}
     }

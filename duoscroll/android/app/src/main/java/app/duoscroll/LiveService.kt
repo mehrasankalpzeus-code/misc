@@ -19,6 +19,8 @@ class LiveService : Service() {
         private const val START = "app.duoscroll.START"
         private const val STOP = "app.duoscroll.STOP"
         private const val TALK = "app.duoscroll.TALK"
+        private const val PASS = "app.duoscroll.PASS"
+        private const val NO = "app.duoscroll.NO"
         @Volatile var session: LiveSession? = null
             private set
 
@@ -28,6 +30,8 @@ class LiveService : Service() {
             ctx.startForegroundService(i)
         }
         fun stop(ctx: Context) { ctx.startService(Intent(ctx, LiveService::class.java).setAction(STOP)) }
+        fun pass(ctx: Context, to: String) { ctx.startService(Intent(ctx, LiveService::class.java).setAction(PASS).putExtra("to", to)) }
+        fun decline(ctx: Context, to: String) { ctx.startService(Intent(ctx, LiveService::class.java).setAction(NO).putExtra("to", to)) }
         fun talk(ctx: Context, on: Boolean) { ctx.startService(Intent(ctx, LiveService::class.java).setAction(TALK).putExtra("on", on)) }
     }
 
@@ -56,9 +60,17 @@ class LiveService : Service() {
                     return stopNow()
                 }
                 if (Settings.canDrawOverlays(this)) bubble = Bubble(this).also { it.show() }
+                else LiveBus.onAsk { id, name -> askNotice(id, name) }
             }
             STOP -> { val s = session; if (s != null) s.stop() else stopNow() }
             TALK -> session?.setTalk(intent.getBooleanExtra("on", false))
+            PASS -> {
+                getSystemService(NotificationManager::class.java).cancel(2)
+                intent.getStringExtra("to")?.let { session?.pass(it) }
+                // Back to the room, to watch the friend's feed now.
+                try { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (_: Exception) {}
+            }
+            NO -> { getSystemService(NotificationManager::class.java).cancel(2); intent.getStringExtra("to")?.let { session?.decline(it) } }
         }
         return START_NOT_STICKY
     }
@@ -69,6 +81,23 @@ class LiveService : Service() {
         bubble?.hide(); bubble = null
         session?.stop(); session = null
         super.onDestroy()
+    }
+
+    // Without the bubble, a friend's ask for the remote shows as a notification with a Pass button.
+    private fun askNotice(id: String, name: String) {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("asks", "Friends asking for the remote", NotificationManager.IMPORTANCE_HIGH))
+        val pass = PendingIntent.getService(this, 2, Intent(this, LiveService::class.java).setAction(PASS).putExtra("to", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val no = PendingIntent.getService(this, 3, Intent(this, LiveService::class.java).setAction(NO).putExtra("to", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = Notification.Builder(this, "asks")
+            .setSmallIcon(android.R.drawable.ic_menu_rotate)
+            .setContentTitle((if (name.isBlank()) "A friend" else name) + " wants the remote")
+            .setContentText("Pass it and they go live instead of you")
+            .setAutoCancel(true)
+            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "Pass the remote", pass).build())
+            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "Not now", no).build())
+            .build()
+        nm.notify(2, n)
     }
 
     private fun notification(room: String): Notification {

@@ -13,6 +13,7 @@ object LiveBus {
     private val listeners = mutableSetOf<(State) -> Unit>()
     private val reactListeners = mutableSetOf<(String) -> Unit>()
     private val chatListeners = mutableSetOf<(String, String) -> Unit>()
+    private val askListeners = mutableSetOf<(String, String) -> Unit>()
 
     fun update(f: (State) -> State) {
         state = f(state)
@@ -26,5 +27,8 @@ object LiveBus {
     fun chat(name: String, text: String) = main.post { chatListeners.toList().forEach { it(name, text) } }
     fun onReact(l: (String) -> Unit) { main.post { reactListeners.add(l) } }
     fun onChat(l: (String, String) -> Unit) { main.post { chatListeners.add(l) } }
-    fun clearFeeds() { main.post { reactListeners.clear(); chatListeners.clear() } }
+    // A friend asked for the remote: (their id, their name)
+    fun ask(id: String, name: String) = main.post { askListeners.toList().forEach { it(id, name) } }
+    fun onAsk(l: (String, String) -> Unit) { main.post { askListeners.add(l) } }
+    fun clearFeeds() { main.post { reactListeners.clear(); chatListeners.clear(); askListeners.clear() } }
 }

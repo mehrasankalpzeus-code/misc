@@ -138,6 +138,15 @@ class LiveSession(
         }
     }
 
+    // Hand the remote to a friend: they go live next, and this stream ends.
+    fun pass(to: String) {
+        exec.execute {
+            signal.send(JSONObject().put("k", "remote").put("pass", 1).put("from", myId).put("to", to))
+            ui.postDelayed({ stop() }, 300)
+        }
+    }
+    fun decline(to: String) { exec.execute { signal.send(JSONObject().put("k", "remote").put("no", 1).put("from", myId).put("to", to)) } }
+
     fun setTalk(on: Boolean) {
         mix?.talk = on
         LiveBus.update { it.copy(talking = on) }
@@ -177,7 +186,9 @@ class LiveSession(
                     }
                 }
             }
-            "kick" -> {}
+            "remote" -> {
+                if (m.optString("to") == myId && m.has("ask") && from.isNotEmpty()) LiveBus.ask(from, m.optString("name").take(24))
+            }
         }
     }
 
