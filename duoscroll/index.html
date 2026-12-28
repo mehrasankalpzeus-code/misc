@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=6">
 </head>
 <body>
 
@@ -73,6 +73,7 @@
       <button id="soundChip" class="chip hot" hidden>Tap for sound</button>
       <span id="liveChip" class="chip live-chip" hidden></span>
       <button id="liveSound" class="chip hot" hidden>Tap for sound</button>
+      <button id="liveTurn" class="chip turn" hidden aria-label="Ask for the remote and go live yourself">My turn</button>
     </div>
 
     <div id="floats" aria-live="polite"></div>
@@ -119,6 +120,7 @@
     <div id="liveMine" class="live-mine" hidden>
       <div class="lm-top"><span class="pulse"></span><b>You’re live</b></div>
       <p id="liveMineN"></p>
+      <div id="liveAsks" hidden></div>
       <div class="lm-row"><button id="openIg" class="primary">Open Instagram</button><button id="talkLive" class="ghost">Talk</button><button id="stopLive" class="ghost">Stop</button></div>
       <p class="sub small">Scroll like normal. Friends see your screen, and their reactions pop up on the Duoscroll bubble over Instagram.</p>
     </div>
@@ -152,6 +154,14 @@
       <p class="sub small">Watching works on any phone or laptop. Going live needs Android for now.</p>
     </div>
 
+    <div class="sheet" id="sheet-turn" hidden role="dialog" aria-label="Your turn">
+      <div class="grab"></div>
+      <div class="sheet-head"><h3>Your turn to drive</h3><button data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <p class="sub"><span id="turnFrom"></span> Go live and the room watches your feed now.</p>
+      <div id="turnNative" class="sheet-actions"><button id="turnGo" class="primary">Go live</button><button id="turnLater" class="ghost">Not now</button></div>
+      <div id="turnWeb" hidden><p class="sub small">Going live needs the Duoscroll app on Android.</p><div class="sheet-actions"><a id="turnApk" class="primary btn-a" href="./duoscroll-live.apk" download>Get the Android app</a><a id="turnApp" class="ghost btn-a" href="#">Open in app</a></div></div>
+    </div>
+
     <div class="sheet" id="sheet-people" hidden role="dialog" aria-label="People">
       <div class="grab"></div>
       <div class="sheet-head"><h3>In this room <small id="peopleCount"></small></h3><button data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -176,6 +186,6 @@
 </section>
 
 <script src="vendor/supabase.js"></script>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

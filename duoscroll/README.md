@@ -57,7 +57,7 @@ The driver can share their real Instagram, YouTube or TikTok feed instead of pic
 
 1. **One tap, no setup:** Go live from the room, and friends join by the room link with nothing to install. Done.
 2. **The room comes with you:** reactions, chat and friends' voices over Instagram itself, through the bubble. Done.
-3. **Pass the remote:** a friend taps "My turn" and their phone goes live instead, so the feed hops between people.
+3. **Pass the remote (done):** a friend watching taps "My turn". The person who is live sees "<name> wants the remote" on the Duoscroll bubble over Instagram (or a notification, or the You are live card in the app) and taps Pass. Their stream stops, the friend gets a "Your turn to drive" sheet, taps Go live, and the room now watches their feed. Asks expire after 60 seconds and an unused turn after 90. A friend in a browser without the app is sent to the app download first.
 4. **Moments:** when 3 or more people react to the same few seconds, save a short clip of that moment for the group, with who reacted.
 5. **Streaks and nights:** a weekly "scroll night" with the same group, with a streak and the top moments of the night.
 6. **Share sheet into the room:** shared reels from Instagram land in the room without leaving the app. Done.

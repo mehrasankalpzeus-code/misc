@@ -14,7 +14,7 @@ import { CONFIG } from '../config.js';
 const q = new URLSearchParams(location.search);
 const room = q.get('room'), myId = q.get('id') || 'fake-' + Math.random().toString(36).slice(2, 7), myName = q.get('name') || 'Streamer';
 const logEl = document.getElementById('log');
-const F = window.__fake = { log: [], viewers: 0, joined: false, gotMic: 0, reacts: [], chats: [] };
+const F = window.__fake = { log: [], viewers: 0, joined: false, gotMic: 0, reacts: [], chats: [], asks: [] };
 const log = (...a) => { const s = a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); F.log.push(s); logEl.textContent = F.log.slice(-40).join('\n'); };
 
 // ---- signalling
@@ -85,6 +85,7 @@ async function onMsg(m) {
   if (!m || !m.k) return;
   if (m.k === 'react') { F.reacts.push(m.e); log('react', m.e); }
   if (m.k === 'chat') { F.chats.push(m.text); log('chat', m.name, m.text); }
+  if (m.k === 'remote' && m.ask && m.to === myId) { F.asks.push({ id: m.from, name: m.name }); log('remote ask', m.name); }
   if (m.k !== 'scr' || m.to !== myId) return;
   const pc = peers.get(m.from);
   if (m.hi) { log('hi from', m.from); return offerTo(m.from); }
@@ -95,6 +96,8 @@ async function onMsg(m) {
 sendMsg = q.get('relay') ? await relay(onMsg) : phoenix(onMsg);
 F.stop = () => { sendMsg({ k: 'live', from: myId, on: false }); clearInterval(F.timer); peers.forEach((p) => p.close()); peers.clear(); };
 F.timer = setInterval(() => { sendMsg({ k: 'live', from: myId, on: true, name: myName, n: count() }); document.getElementById('st').textContent = `room ${room} joined=${F.joined} viewers=${F.viewers}`; }, 3000);
+// Like the bubble's Pass button: hand the remote over, then stop.
+F.pass = (to) => { sendMsg({ k: 'remote', pass: 1, from: myId, to }); setTimeout(F.stop, 300); };
 log('ready', myId, room);
 </script>
 </body></html>

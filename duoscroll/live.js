@@ -23,13 +23,16 @@ export function createLive({ send, me, onChange = () => {}, micTrack = () => nul
   const native = typeof window !== 'undefined' && window.DuoNative ? window.DuoNative : null;
 
   let waitSince = 0, slow = false;   // how long a friend has been stuck joining
-  const snapshot = () => ({ live, state, stream, slow, mine: { ...mine }, native: !!native });
+  // Pass the remote: a friend asks, the person who is live passes it, and the friend goes live instead.
+  let asks = [], askedAt2 = 0, turn = null;
+  const asked = () => !!askedAt2 && Date.now() - askedAt2 < 45000;
+  const snapshot = () => ({ live, state, stream, slow, mine: { ...mine }, native: !!native, asks: asks.slice(), asked: asked(), turn });
   const changed = () => onChange(snapshot());
 
   // The Android app calls these.
   if (typeof window !== 'undefined') {
     window.__duoNative = {
-      onLive(on, n) { mine = { on: !!on, n: +n || 0 }; changed(); },
+      onLive(on, n) { mine = { on: !!on, n: +n || 0 }; if (!on) asks = []; if (on) turn = null; changed(); },
     };
   }
 
@@ -96,6 +99,18 @@ export function createLive({ send, me, onChange = () => {}, micTrack = () => nul
       changed();
       return;
     }
+    if (m.k === 'remote') {
+      if (!m.from || m.from === me.id) return;
+      if (m.ask && m.to === me.id && mine.on) {
+        asks = asks.filter((a) => a.id !== m.from).concat({ id: m.from, name: String(m.name || '').slice(0, 24), at: Date.now() }).slice(-4);
+      } else if (m.pass) {
+        asks = [];
+        if (m.to === me.id) { turn = { from: m.from, name: live && live.id === m.from ? live.name : '', at: Date.now() }; askedAt2 = 0; }
+        else if (asked()) askedAt2 = 0;
+      } else if (m.no && m.to === me.id) askedAt2 = 0;
+      changed();
+      return;
+    }
     if (m.k !== 'scr' || m.to !== me.id) return;
     if (m.full) { state = 'full'; changed(); return; }
     if (m.desc && m.desc.type === 'offer') return onOffer(m.from, m.desc);
@@ -113,6 +128,9 @@ export function createLive({ send, me, onChange = () => {}, micTrack = () => nul
     if (!stuck) waitSince = 0; else if (!waitSince) waitSince = Date.now();
     const nowSlow = stuck && Date.now() - waitSince > 15000;
     if (nowSlow !== slow) { slow = nowSlow; changed(); }
+    const fresh = asks.filter((a) => Date.now() - a.at < 60000);
+    if (fresh.length !== asks.length) { asks = fresh; changed(); }
+    if (turn && Date.now() - turn.at > 90000) { turn = null; changed(); }
   }, 2000);
 
   return {
@@ -134,6 +152,24 @@ export function createLive({ send, me, onChange = () => {}, micTrack = () => nul
       return true;
     },
     stop() { if (native) native.stopLive(); },
+    // Ask whoever is live for the remote. Returns false when there's nobody to ask.
+    askRemote() {
+      if (!live || live.id === me.id || mine.on) return false;
+      if (asked()) return true;
+      askedAt2 = Date.now();
+      send({ k: 'remote', ask: 1, from: me.id, name: me.name, to: live.id });
+      changed();
+      return true;
+    },
+    // The person who is live hands the remote to a friend and stops their own stream.
+    passRemote(id) {
+      if (!id) return;
+      send({ k: 'remote', pass: 1, from: me.id, to: id });
+      asks = []; changed();
+      if (native) native.stopLive();
+    },
+    declineRemote(id) { send({ k: 'remote', no: 1, from: me.id, to: id }); asks = asks.filter((a) => a.id !== id); changed(); },
+    clearTurn() { turn = null; changed(); },
     openApp(app) { if (native && native.openApp) native.openApp(app || 'instagram'); },
     setMic(on) { if (native && native.setMic) native.setMic(!!on); },
     leave() { close(true); },

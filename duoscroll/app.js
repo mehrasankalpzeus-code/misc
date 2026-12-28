@@ -1,7 +1,7 @@
 import { openTransport } from './transport.js?v=4';
 import { createStage, parseLink, poster, sourceLink, esc } from './players.js?v=4';
 import { createVoice } from './voice.js?v=4';
-import { createLive } from './live.js?v=5';
+import { createLive } from './live.js?v=6';
 import { VIBES, pool } from './seed.js?v=4';
 
 const q = new URLSearchParams(location.search);
@@ -28,6 +28,7 @@ const S = {
   hushed: new Set(),    // people I muted for myself
   reports: {},          // host only: reported id -> Set(reporter ids)
   lastChatAt: 0,
+  askSeen: new Set(), turnShown: 0,   // pass the remote
 };
 let T = null, stage = null, voice = null, live = null, tickTimer = null, gotState = false, handoff = null, lastSeek = 0;
 
@@ -311,6 +312,10 @@ function onMsg(m) {
     case 'like': if (m.from) applyLike(m); break;
     case 'report': takeReport(m.about, m.from); break;
     case 'live': case 'scr': live && live.handle(m); break;
+    case 'remote':
+      if (live) live.handle(m);
+      if (m.pass && m.from && m.to && m.to !== me.id) toast(nameOf(m.from) + ' passed the remote to ' + nameOf(m.to));
+      break;
     case 'rtc': case 'voice':
       if (m.k === 'voice') { m.on ? S.inVoice.add(m.from) : S.inVoice.delete(m.from); renderMembers(); }
       voice.handle(m).catch((e) => console.warn('voice', e)); break;
@@ -404,7 +409,30 @@ function renderLive() {
   const mn = L.mine ? L.mine.n : 0;
   $('liveMineN').textContent = mn ? mn + (mn === 1 ? ' friend is' : ' friends are') + ' watching your screen' : 'Your friends see your screen as soon as they open this room';
   $('goLiveBtn').classList.toggle('on', mineOn);
+  // Pass the remote
+  const watching = !!L.live && !mineOn;
+  $('liveTurn').hidden = !watching;
+  $('liveTurn').textContent = L.asked ? 'Asked ' + who + '\u2026' : 'My turn';
+  $('liveTurn').classList.toggle('on', !!L.asked);
+  const asks = mineOn ? (L.asks || []) : [];
+  $('liveAsks').hidden = !asks.length;
+  $('liveAsks').innerHTML = asks.map((a) => `<div class="lm-ask"><span><b>${esc(a.name || nameOf(a.id))}</b> wants the remote</span><button class="primary" data-pass="${esc(a.id)}">Pass</button><button class="ghost" data-no="${esc(a.id)}">Not now</button></div>`).join('');
+  if (asks.length && !S.askSeen.has(asks[asks.length - 1].id + asks[asks.length - 1].at)) { S.askSeen.add(asks[asks.length - 1].id + asks[asks.length - 1].at); if (navigator.vibrate) navigator.vibrate(30); }
+  if (L.turn && S.sheet !== 'turn' && S.turnShown !== L.turn.at) {
+    S.turnShown = L.turn.at;
+    $('turnFrom').textContent = (L.turn.name || nameOf(L.turn.from)) + ' passed you the remote.';
+    $('turnNative').hidden = !L.native; $('turnWeb').hidden = !!L.native;
+    $('turnApk').href = APK; $('turnApp').href = 'duoscroll://join?room=' + encodeURIComponent(S.room);
+    openSheet('turn');
+  }
   render();
+}
+function askTurn() {
+  if (!live) return;
+  if (!live.native) { toast('Taking a turn needs the Duoscroll app on Android'); openGoLive(); return; }
+  const L = S.live || {};
+  if (L.asked) return;
+  if (live.askRemote()) toast('Asked ' + ((L.live && L.live.name) || 'them') + ' for the remote');
 }
 function openGoLive() {
   if (S.live && S.live.mine && S.live.mine.on) return live.openApp('instagram');
@@ -761,6 +789,14 @@ function init() {
   $('copyLink').onclick = async () => { try { await navigator.clipboard.writeText(roomUrl(S.room)); toast('Room link copied'); } catch { toast(roomUrl(S.room)); } };
   $('leaveRoom').onclick = () => { try { live && live.stop(); live && live.destroy(); voice && voice.leave(); T && T.close(); } catch {} location.href = location.pathname + (NATIVE ? '?native=1' : ''); };
   $('goLiveBtn').onclick = openGoLive;
+  $('liveTurn').onclick = askTurn;
+  $('liveAsks').onclick = (e) => {
+    const p = e.target.closest('[data-pass]'), n = e.target.closest('[data-no]');
+    if (p) live.passRemote(p.dataset.pass);
+    if (n) live.declineRemote(n.dataset.no);
+  };
+  $('turnGo').onclick = () => { closeSheet(); live.clearTurn(); live.goLive(S.room); };
+  $('turnLater').onclick = () => { closeSheet(); live.clearTurn(); };
   $('openIg').onclick = () => live.openApp('instagram');
   $('stopLive').onclick = () => live.stop();
   $('talkLive').onclick = () => { S.liveTalk = !S.liveTalk; live.setMic(S.liveTalk); $('talkLive').textContent = S.liveTalk ? 'Mute me' : 'Talk'; $('talkLive').classList.toggle('on', S.liveTalk); };
