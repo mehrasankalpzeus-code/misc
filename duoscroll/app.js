@@ -1,10 +1,12 @@
-import { openTransport } from './transport.js?v=3';
-import { createStage, parseLink, poster, sourceLink, esc } from './players.js?v=3';
-import { createVoice } from './voice.js?v=3';
-import { VIBES, pool } from './seed.js?v=3';
+import { openTransport } from './transport.js?v=4';
+import { createStage, parseLink, poster, sourceLink, esc } from './players.js?v=4';
+import { createVoice } from './voice.js?v=4';
+import { createLive } from './live.js?v=4';
+import { VIBES, pool } from './seed.js?v=4';
 
 const q = new URLSearchParams(location.search);
 const FAKE = q.get('fake') === '1';
+const NATIVE = q.get('native') === '1' || !!window.DuoNative;
 const MAX_PEOPLE = 12;
 const LAT = 0.35;          // seconds added for network delay when following
 const DRIFT = 1.4;         // seek a follower when it is this far off
@@ -27,7 +29,7 @@ const S = {
   reports: {},          // host only: reported id -> Set(reporter ids)
   lastChatAt: 0,
 };
-let T = null, stage = null, voice = null, tickTimer = null, gotState = false, handoff = null, lastSeek = 0;
+let T = null, stage = null, voice = null, live = null, tickTimer = null, gotState = false, handoff = null, lastSeek = 0;
 
 const isDriver = () => S.driver === me.id;
 const nameOf = (id) => (S.members.find((m) => m.id === id) || {}).name || 'Someone';
@@ -308,6 +310,7 @@ function onMsg(m) {
     case 'react': burst(m.e); break;
     case 'like': if (m.from) applyLike(m); break;
     case 'report': takeReport(m.about, m.from); break;
+    case 'live': case 'scr': live && live.handle(m); break;
     case 'rtc': case 'voice':
       if (m.k === 'voice') { m.on ? S.inVoice.add(m.from) : S.inVoice.delete(m.from); renderMembers(); }
       voice.handle(m).catch((e) => console.warn('voice', e)); break;
@@ -376,6 +379,38 @@ function sendChat(text) {
   send(m); pushChat(m);
 }
 function react(e) { send({ k: 'react', e, from: me.id }); burst(e); }
+
+// ---------- live screen (someone streams their own Instagram from the Android app)
+const APK = './duoscroll-live.apk';
+function liveOn() { const L = S.live; return !!(L && (L.live || (L.mine && L.mine.on))); }
+function renderLive() {
+  const L = S.live || {}; const mineOn = !!(L.mine && L.mine.on);
+  const who = L.live ? (L.live.name || nameOf(L.live.id)) : '';
+  document.body.classList.toggle('live-on', liveOn());
+  document.body.classList.toggle('live-mine', mineOn);
+  $('liveLayer').hidden = !L.live || mineOn;
+  const v = $('liveVideo');
+  if (L.stream && v.srcObject !== L.stream) { v.srcObject = L.stream; v.play().catch(() => {}); }
+  if (!L.stream && v.srcObject) v.srcObject = null;
+  $('liveWait').hidden = L.state === 'watching';
+  $('liveWaitT').textContent = L.state === 'full' ? who + '\u2019s stream is full right now' : 'Joining ' + who + '\u2019s screen\u2026';
+  const n = L.live ? L.live.n : 0;
+  $('liveChip').hidden = !L.live || mineOn;
+  $('liveChip').textContent = 'LIVE \u00b7 ' + who + '\u2019s phone' + (n > 1 ? ' \u00b7 ' + n + ' watching' : '');
+  $('liveSound').hidden = !(L.live && !mineOn && v.muted && L.state === 'watching');
+  $('liveMine').hidden = !mineOn;
+  const mn = L.mine ? L.mine.n : 0;
+  $('liveMineN').textContent = mn ? mn + (mn === 1 ? ' friend is' : ' friends are') + ' watching your screen' : 'Your friends see your screen as soon as they open this room';
+  $('goLiveBtn').classList.toggle('on', mineOn);
+  render();
+}
+function openGoLive() {
+  if (S.live && S.live.mine && S.live.mine.on) return live.openApp('instagram');
+  if (live && live.native) { live.goLive(S.room); return; }
+  $('apkLink').href = APK;
+  $('appLink').href = 'duoscroll://join?room=' + encodeURIComponent(S.room);
+  openSheet('live');
+}
 
 // ---------- rendering
 const ICON = {
@@ -570,6 +605,7 @@ function bindGestures() {
     const moved = Math.abs(dy) > 12 || Math.abs(e.clientX - x0) > 12;
     const h = pad.clientHeight; y0 = null;
     if (moved) {
+      if (liveOn()) return;
       if (!isDriver()) return nudge();
       const fast = Math.abs(dy) / Math.max(1, Date.now() - t0) > 0.5;
       if (Math.abs(dy) > h * 0.18 || fast) { if (dy < 0 || S.index > 0) return go(dy < 0 ? 1 : -1); }
@@ -578,6 +614,8 @@ function bindGestures() {
     }
     if (S.blocked) { stage.unmute(); S.blocked = false; render(); return; }
     const now = Date.now();
+    if (liveOn() && $('liveVideo').muted && S.live.live) { $('liveVideo').muted = false; $('liveVideo').play().catch(() => {}); renderLive(); lastTap = now; return; }
+    if (liveOn()) { if (now - lastTap < 300) { lastTap = 0; react('\u2764\ufe0f'); } else lastTap = now; return; }
     if (now - lastTap < 300) { clearTimeout(tapTimer); lastTap = 0; toggleLike(true); return; }
     lastTap = now;
     tapTimer = setTimeout(() => togglePlay(), 260);
@@ -624,9 +662,12 @@ async function enter(code, creating, open) {
   }
   document.body.classList.add('in-room');
   stage = createStage($('stage'), { fake: FAKE, onState: onStage });
-  voice = createVoice({ send, me, onChange: (v) => { S.voice = v; renderMembers(); render(); } });
+  voice = createVoice({ send, me, onChange: (v) => { S.voice = v; renderMembers(); render(); live && live.refreshMic(); } });
+  { const rawPlay = stage.play; stage.play = () => (liveOn() ? stage.pause() : rawPlay()); }
+  live = createLive({ send, me, micTrack: () => voice && voice.track, onChange: (l) => { const was = liveOn(); S.live = l; if (l.mine && l.mine.on && voice.on) voice.leave(); if (liveOn() && !was) stage.pause(); if (!liveOn() && was && S.playing) stage.play(); renderLive(); } });
+  S.live = { live: null, state: 'idle', mine: live.mine, native: live.native };
   T.onMessage(onMsg); T.onPresence(onPresence);
-  window.__duo = { S, me, stage, get T() { return T; }, go, togglePlay, giveTo, sendChat, voice, isDriver, isHost, toggleLike, setMeta, moderate, setVibes, myVibes };
+  window.__duo = { S, me, stage, get live() { return live; }, get T() { return T; }, go, togglePlay, giveTo, sendChat, voice, isDriver, isHost, toggleLike, setMeta, moderate, setVibes, myVibes };
   if (lobby) { try { lobby.close(); } catch {} lobby = null; }
   bindGestures(); startTicks(); loop();
   if (creating) { becomeDriver(true); setMeta({ host: me.id, open: !!open, voice: !open, title: open ? me.name + '\u2019s party' : '' }); }
@@ -646,7 +687,7 @@ function onStage(ev) {
   if (ev.error) toast(ev.error);
   if (ev.skip && isDriver()) { setTimeout(() => go(1), 1200); return; }
   if (ev.ended) { stage.seek(0); stage.play(); if (isDriver()) sendTick(); return; }
-  if (document.hidden) return;
+  if (document.hidden || liveOn()) return;
   if (isDriver() && 'playing' in ev && ev.playing !== S.playing && !sliding) { S.playing = ev.playing; sendTick(); render(); }
 }
 
@@ -716,22 +757,30 @@ function init() {
   $('linkForm').onsubmit = (e) => { e.preventDefault(); submitLink(); };
   $('memberList').onclick = (e) => { const b = e.target.closest('.act'); if (!b) return; if (b.dataset.act === 'give') giveTo(b.dataset.id); else moderate(b.dataset.act, b.dataset.id); };
   $('copyLink').onclick = async () => { try { await navigator.clipboard.writeText(roomUrl(S.room)); toast('Room link copied'); } catch { toast(roomUrl(S.room)); } };
-  $('leaveRoom').onclick = () => { try { voice && voice.leave(); T && T.close(); } catch {} location.href = location.pathname; };
+  $('leaveRoom').onclick = () => { try { live && live.stop(); live && live.destroy(); voice && voice.leave(); T && T.close(); } catch {} location.href = location.pathname + (NATIVE ? '?native=1' : ''); };
+  $('goLiveBtn').onclick = openGoLive;
+  $('openIg').onclick = () => live.openApp('instagram');
+  $('stopLive').onclick = () => live.stop();
+  $('talkLive').onclick = () => { S.liveTalk = !S.liveTalk; live.setMic(S.liveTalk); $('talkLive').textContent = S.liveTalk ? 'Mute me' : 'Talk'; $('talkLive').classList.toggle('on', S.liveTalk); };
+  $('liveSound').onclick = () => { const v = $('liveVideo'); v.muted = false; v.play().catch(() => {}); renderLive(); };
   addEventListener('pagehide', () => { try { voice && voice.leave(); T && T.close(); } catch {} });
   addEventListener('pageshow', (e) => { if (e.persisted && T) location.reload(); });
 }
 init();
 
 // Android: a reel shared from TikTok, YouTube or Instagram lands here without reloading the room.
-if ('launchQueue' in window) window.launchQueue.setConsumer((p) => {
-  if (!p || !p.targetURL) return;
-  const u = new URL(p.targetURL);
-  const shared = u.searchParams.get('sharedtext') || u.searchParams.get('shared');
+function takeShare(shared) {
   if (!shared) return;
   if (!T) { store.set('duo.pending', shared); return; }
   const item = parseLink(shared);
   if (!item) return toast('That share didn\u2019t include a Short, TikTok or reel link');
   $('linkInput').value = shared; submitLink();
+}
+window.__duoShare = takeShare;   // the Android app hands over a shared reel without reloading the room
+if ('launchQueue' in window) window.launchQueue.setConsumer((p) => {
+  if (!p || !p.targetURL) return;
+  const u = new URL(p.targetURL);
+  takeShare(u.searchParams.get('sharedtext') || u.searchParams.get('shared'));
 });
 
 // Install as a real Android app (WebAPK) instead of a Chrome shortcut.

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "node server/relay.mjs",
-    "test": "node tests/e2e.mjs && node tests/group.mjs",
+    "test": "node tests/e2e.mjs && node tests/group.mjs && node tests/live.mjs",
+    "test:live": "node tests/live.mjs",
     "test:group": "node tests/group.mjs"
   },
   "devDependencies": {

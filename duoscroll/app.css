@@ -228,3 +228,26 @@ button.chip.mode{cursor:pointer;color:var(--gold)}
 .hint span{font-size:14px;color:var(--ink)}
 .hint button{justify-self:start;height:36px;padding:0 16px;border-radius:99px;background:var(--ink);color:#0a0a0c;font-weight:700;font-size:13px;margin-top:4px}
 .hint[hidden]{display:none}
+/* ---------- live screen */
+#liveLayer{position:absolute;inset:0;z-index:1;background:#000;display:grid;place-items:center}
+#liveVideo{width:100%;height:100%;object-fit:contain;background:#000}
+.live-wait{position:absolute;inset:auto 0 46%;display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--ink);font-size:15px}
+.pulse{width:12px;height:12px;border-radius:50%;background:var(--hot);box-shadow:0 0 0 0 rgba(255,90,78,.7);animation:livepulse 1.4s infinite}
+@keyframes livepulse{0%{box-shadow:0 0 0 0 rgba(255,90,78,.7)}70%{box-shadow:0 0 0 14px rgba(255,90,78,0)}100%{box-shadow:0 0 0 0 rgba(255,90,78,0)}}
+.chip.live-chip{background:rgba(255,90,78,.92);color:#fff;border:0}
+.chip.live-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff}
+.rbtn.golive svg{color:var(--gold)}
+.rbtn.golive.on svg{color:var(--hot);animation:livepulse 1.4s infinite;border-radius:8px}
+body.live-on #track,body.live-on #stage{visibility:hidden}
+body.live-on .info,body.live-on #likeBtn,body.live-on #likers,body.live-on #addBtn,body.live-on #modeChip,body.live-on #driverChip,body.live-on #hint{display:none!important}
+.live-mine{position:absolute;z-index:6;left:16px;right:16px;top:30%;padding:20px;border-radius:24px;background:rgba(20,20,24,.88);border:1px solid var(--line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.live-mine .lm-top{display:flex;align-items:center;gap:10px;font:700 20px Unbounded,sans-serif}
+.live-mine p{margin:10px 0 0;color:var(--mute)}
+.lm-row{display:flex;gap:8px;margin-top:14px}
+.lm-row .primary{margin:0;flex:1}
+.lm-row .ghost.on{background:var(--hot);color:#160604;border-color:transparent}
+.steps{margin:12px 0 4px;padding-left:20px;line-height:1.9;color:var(--ink)}
+.btn-a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
+a.primary.btn-a{color:#160604}
+body.live-on #touch{pointer-events:auto!important;inset:64px 76px 40px 0;cursor:default}
+body.live-mine .rail>*:not(#chatBtn):not(#goLiveBtn){display:none!important}
