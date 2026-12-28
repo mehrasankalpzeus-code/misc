@@ -22,7 +22,8 @@ export function createLive({ send, me, onChange = () => {}, micTrack = () => nul
   let mine = { on: false, n: 0 };   // when this phone is the one streaming (inside the Android app)
   const native = typeof window !== 'undefined' && window.DuoNative ? window.DuoNative : null;
 
-  const snapshot = () => ({ live, state, stream, mine: { ...mine }, native: !!native });
+  let waitSince = 0, slow = false;   // how long a friend has been stuck joining
+  const snapshot = () => ({ live, state, stream, slow, mine: { ...mine }, native: !!native });
   const changed = () => onChange(snapshot());
 
   // The Android app calls these.
@@ -108,6 +109,10 @@ export function createLive({ send, me, onChange = () => {}, micTrack = () => nul
   const timer = setInterval(() => {
     if (live && Date.now() - live.at > STALE) { live = null; close(false); }
     else if (live && state !== 'watching') ask();
+    const stuck = !!live && state !== 'watching' && state !== 'full';
+    if (!stuck) waitSince = 0; else if (!waitSince) waitSince = Date.now();
+    const nowSlow = stuck && Date.now() - waitSince > 15000;
+    if (nowSlow !== slow) { slow = nowSlow; changed(); }
   }, 2000);
 
   return {

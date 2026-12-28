@@ -1,7 +1,7 @@
 import { openTransport } from './transport.js?v=4';
 import { createStage, parseLink, poster, sourceLink, esc } from './players.js?v=4';
 import { createVoice } from './voice.js?v=4';
-import { createLive } from './live.js?v=4';
+import { createLive } from './live.js?v=5';
 import { VIBES, pool } from './seed.js?v=4';
 
 const q = new URLSearchParams(location.search);
@@ -393,7 +393,9 @@ function renderLive() {
   if (L.stream && v.srcObject !== L.stream) { v.srcObject = L.stream; v.play().catch(() => {}); }
   if (!L.stream && v.srcObject) v.srcObject = null;
   $('liveWait').hidden = L.state === 'watching';
-  $('liveWaitT').textContent = L.state === 'full' ? who + '\u2019s stream is full right now' : 'Joining ' + who + '\u2019s screen\u2026';
+  $('liveWaitT').textContent = L.state === 'full' ? who + '\u2019s stream is full right now'
+    : L.slow ? 'Still joining ' + who + '\u2019s screen. Mobile data can block it, so try Wi-Fi on both phones.'
+    : 'Joining ' + who + '\u2019s screen\u2026';
   const n = L.live ? L.live.n : 0;
   $('liveChip').hidden = !L.live || mineOn;
   $('liveChip').textContent = 'LIVE \u00b7 ' + who + '\u2019s phone' + (n > 1 ? ' \u00b7 ' + n + ' watching' : '');
