@@ -1,14 +1,14 @@
 {
  "id": "/misc/checkin/",
- "name": "My check-in",
- "short_name": "Check-in",
- "description": "A calm little space for check-ins and two-minute resets.",
+ "name": "Altitude",
+ "short_name": "Altitude",
+ "description": "Daily mind training.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "portrait",
- "background_color": "#11151c",
- "theme_color": "#11151c",
+ "background_color": "#0f1d30",
+ "theme_color": "#0f1d30",
  "lang": "en",
  "icons": [
   {
